@@ -209,7 +209,7 @@ void rf_scanner_start_window(uint32_t now_sec, uint8_t is_connected)
     scan_window_start_ms = clock_time();
     rf_stats.scanning_active = 1;
 
-    blc_ll_setScanParameter(SCAN_TYPE_PASSIVE, SCAN_INTERVAL_100MS, SCAN_WINDOW_50MS,
+    blc_ll_setScanParameter(SCAN_TYPE_PASSIVE, SCAN_INTERVAL_100MS, SCAN_INTERVAL_50MS,
                             OWN_ADDRESS_PUBLIC, SCAN_FP_ALLOW_ADV_ANY);
     if (is_connected) {
         blc_ll_addScanningInConnSlaveRole();
