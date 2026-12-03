@@ -1,0 +1,5 @@
+{
+  "name": "Hanshow Stellar ESL Web Tools",
+  "description": "Web Bluetooth and Web Serial controller, image uploader, and firmware flasher for Hanshow Stellar E-Paper Shelf Labels (ATC_TLSR_Paper).",
+  "requestFramePermissions": []
+}

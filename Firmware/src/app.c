@@ -12,29 +12,39 @@
 #include "ota.h"
 #include "epd.h"
 #include "etime.h"
-#include "bart_tif.h"
+#include "epd_ble_service.h"
+#include "rf_scanner.h"
+#include "pet.h"
+#include "nfc.h"
+#include "led.h"
 
 RAM uint8_t battery_level;
 RAM uint16_t battery_mv;
 RAM int16_t temperature;
 
-// Settings
+static RAM uint32_t last_1s_sec = 0;
+static RAM uint8_t temp_refresh_div = 0;
+
 extern settings_struct settings;
 
 _attribute_ram_code_ void user_init_normal(void)
-{                            // this will get executed one time after power up
-    random_generator_init(); // must
+{
+    random_generator_init();
     init_time();
     init_ble();
     init_flash();
     init_nfc();
+    pet_init();
+    rf_scanner_init();
 
-    // epd_display_tiff((uint8_t *)bart_tif, sizeof(bart_tif));
-    // epd_display(3334533);
+    battery_mv = get_battery_mv();
+    battery_level = get_battery_level(battery_mv);
+    temperature = (int8_t)EPD_read_temp();
+    last_1s_sec = get_unix_time();
 }
 
 _attribute_ram_code_ void user_init_deepRetn(void)
-{ // after sleep this will get executed
+{
     blc_ll_initBasicMCU();
     rf_set_power_level_index(RF_POWER_P3p01dBm);
     blc_ll_recoverDeepRetention();
@@ -44,37 +54,81 @@ _attribute_ram_code_ void main_loop(void)
 {
     blt_sdk_main_loop();
     handler_time();
+
+    uint32_t now_sec = get_unix_time();
+    struct date_time cur_time = get_time();
+    uint8_t epd_busy = epd_state_handler();
+    uint8_t transfer_busy = (ble_get_ota_started() || epd_ble_is_busy()) ? 1 : 0;
+
+    // 1-second tick for photo timer, slideshow progression, and NFC tap polling
+    if (now_sec != last_1s_sec)
+    {
+        last_1s_sec = now_sec;
+        pet_tick_1s(now_sec, epd_busy);
+    }
+
+    nfc_poll_irq(now_sec);
+    rf_scanner_tick(now_sec, ble_get_connected() ? 1 : 0, transfer_busy);
+
     uint8_t flag = 0;
     if (time_reached_period(Timer_CH_1, 30))
     {
         battery_mv = get_battery_mv();
         battery_level = get_battery_level(battery_mv);
-        temperature = get_temperature_c();
-        set_adv_data(EPD_read_temp() * 10, battery_level, battery_mv);
+
+        // Re-read SSD1680 temperature sensor every ~5 minutes when EPD is idle
+        temp_refresh_div++;
+        if (temp_refresh_div >= 10 && !epd_busy && !transfer_busy)
+        {
+            temp_refresh_div = 0;
+            temperature = (int8_t)EPD_refresh_temp();
+        }
+        else
+        {
+            temperature = (int8_t)EPD_read_temp();
+        }
+
+        pet_tick_30s(now_sec, (uint8_t)cur_time.tm_hour, (int8_t)temperature, battery_mv, battery_level, ble_get_connected() ? 1 : 0);
+
+        set_adv_data(temperature * 10, battery_level, battery_mv);
         ble_send_battery(battery_level);
-        ble_send_temp(EPD_read_temp() * 10);
+        ble_send_temp(temperature * 10);
+
+        if (ble_get_connected())
+        {
+            uint8_t telem[20];
+            uint8_t tlen = pet_pack_telemetry(telem, now_sec);
+            ble_send_rxtx_notify(telem, tlen);
+        }
         flag = 1;
     }
-    if (!flag && time_reached_period(Timer_CH_3, 17)) {
+
+    if (!flag && time_reached_period(Timer_CH_3, 17))
+    {
         set_air_tag_adv_data();
     }
 
-    epd_update(get_time(), battery_mv, temperature);
-
-    if (time_reached_period(Timer_CH_0, 10))
+    // Ultra-short battery-saving RGB LED status pulse every 30s (or 10s in fast mode)
+    if (pet_state.led_mode > 0)
     {
-        if (ble_get_connected())
-            set_led_color(3);
-        else
-            set_led_color(2);
-        WaitMs(1);
-        set_led_color(0);
+        uint32_t led_period = (pet_state.led_mode == 2) ? 10 : 30;
+        if (time_reached_period(Timer_CH_0, led_period))
+        {
+            uint8_t led_color = pet_get_status_led_color(now_sec, ble_get_connected() ? 1 : 0);
+            led_blink_pulse(led_color, 1500);
+        }
     }
 
-    if (epd_state_handler()) // if epd_update is ongoing enable gpio wakeup to put the display to sleep as fast as possible
+    epd_update(cur_time, battery_mv, temperature);
+
+    if (epd_state_handler())
     {
         cpu_set_gpio_wakeup(EPD_BUSY, 1, 1);
         bls_pm_setWakeupSource(PM_WAKEUP_PAD);
+        bls_pm_setSuspendMask(SUSPEND_DISABLE);
+    }
+    else if (rf_scanner_get_stats()->scanning_active)
+    {
         bls_pm_setSuspendMask(SUSPEND_DISABLE);
     }
     else

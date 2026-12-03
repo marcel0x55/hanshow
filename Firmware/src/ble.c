@@ -12,6 +12,8 @@
 #include "ble.h"
 #include "cmd_parser.h"
 #include "flash.h"
+#include "rf_scanner.h"
+#include "epd_ble_service.h"
 
 RAM uint8_t ble_connected = 0;
 RAM uint8_t ota_started = 0;
@@ -50,23 +52,41 @@ RAM uint8_t advertising_data[] = {
 RAM uint8_t mac_public[6];
 
 RAM uint8_t PUB_KEY[28] = {
-    0x49,0x88,0x0,0x7a,0x27,0xac,0x38,0xb7,0x16,0x55,0x3c,0xc8,0x57,0x62,0x93,0xc3,0x95,0xef,0x3f,0x63,0x70,0xb2,0xa3,0x96,0x6d,0x4c,0x1a,0x7d //
+    0x49,0x88,0x0,0x7a,0x27,0xac,0x38,0xb7,0x16,0x55,0x3c,0xc8,0x57,0x62,0x93,0xc3,0x95,0xef,0x3f,0x63,0x70,0xb2,0xa3,0x96,0x6d,0x4c,0x1a,0x7d
 };
 
 RAM uint8_t air_tag_adv_data[31] = {
-    0x1e, /* Length (30) */
-    0xff, /* Manufacturer Specific Data (type 0xff) */
-    0x4c, 0x00, /* Company ID (Apple) */
-    0x12, 0x19, /* Offline Finding type and length */
-    0x00, /* State */
+    0x1e,
+    0xff,
+    0x4c, 0x00,
+    0x12, 0x19,
+    0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, /* First two bits */
-    0x00, /* Hint (0x00) */
+    0x00,
+    0x00,
 };
 
 RAM uint8_t AIR_TAG_OPEN = 0;
+
+_attribute_ram_code_ int ble_hci_event_handler(u32 h, u8 *para, int n)
+{
+	if ((h & HCI_FLAG_EVENT_BT_STD) && ((h & 0xFF) == HCI_EVT_LE_META))
+	{
+		if (para && n >= 12 && para[0] == HCI_SUB_EVT_LE_ADVERTISING_REPORT)
+		{
+			event_adv_report_t *pa = (event_adv_report_t *)para;
+			int8_t rssi = -80;
+			if ((11 + pa->len) < n)
+			{
+				rssi = (int8_t)pa->data[pa->len];
+			}
+			rf_scanner_on_adv_report(pa->mac, pa->adr_type, pa->event_type, pa->data, pa->len, rssi);
+		}
+	}
+	return 0;
+}
 
 _attribute_ram_code_ void app_switch_to_indirect_adv(uint8_t e, uint8_t *p, int n)
 {
@@ -78,6 +98,7 @@ _attribute_ram_code_ void ble_disconnect_callback(uint8_t e, uint8_t *p, int n)
 {
 	ble_connected = 0;
 	ota_started = 0;
+	epd_ble_reset_transfer();
 	printf("BLE disconnected\r\n");
 }
 
@@ -122,10 +143,9 @@ _attribute_ram_code_ void blt_pm_proc(void)
 
 void init_ble(void)
 {
-	////////////////// BLE stack initialization ////////////////////////////////////
 	uint8_t mac_random_static[6];
 
-    if(AIR_TAG_OPEN) {
+    if (AIR_TAG_OPEN) {
         mac_public[5] = PUB_KEY[0] | 0b11000000;
         mac_public[4] = PUB_KEY[1];
         mac_public[3] = PUB_KEY[2];
@@ -138,7 +158,6 @@ void init_ble(void)
         blc_initMacAddress(CFG_ADR_MAC, mac_public, mac_random_static);
     }
 
-	// Set the BLE Name to the last three MACs the first ones are always the same
 	const char *hex_ascii = {"0123456789ABCDEF"};
 	ble_name[6] = hex_ascii[mac_public[2] >> 4];
 	ble_name[7] = hex_ascii[mac_public[2] & 0x0f];
@@ -154,22 +173,27 @@ void init_ble(void)
 	advertising_data[8] = mac_public[1];
 	advertising_data[9] = mac_public[0];
 
-	////// Controller Initialization  //////////
-	blc_ll_initBasicMCU();					   // must
-	blc_ll_initStandby_module(mac_public);	   // must
-	blc_ll_initAdvertising_module(mac_public); // adv module: 		 must for BLE slave,
-	blc_ll_initConnection_module();			   // connection module  must for BLE slave/master
-	blc_ll_initSlaveRole_module();			   // slave module: 	 must for BLE slave,
-	blc_ll_initPowerManagement_module();	   // pm module:      	 optional
+	////// Controller Initialization //////////
+	blc_ll_initBasicMCU();
+	blc_ll_initStandby_module(mac_public);
+	blc_ll_initAdvertising_module(mac_public);
+	blc_ll_initScanning_module(mac_public);
+	blc_ll_initConnection_module();
+	blc_ll_initSlaveRole_module();
+	blc_ll_initPowerManagement_module();
 
-	////// Host Initialization  //////////
+	////// Host Initialization //////////
 	blc_gap_peripheral_init();
 	extern void my_att_init();
-	my_att_init(); // gatt initialization
+	my_att_init();
 	blc_l2cap_register_handler(blc_l2cap_packet_receive);
 	blc_smp_setSecurityLevel(No_Security);
 
-	///////////////////// USER application initialization ///////////////////
+	////// Passive Scanner / HCI Events //////////
+	blc_hci_le_setEventMask_cmd(HCI_LE_EVT_MASK_ADVERTISING_REPORT);
+	blc_hci_registerControllerEventHandler(ble_hci_event_handler);
+
+	////// USER application initialization //////////
 	bls_ll_setScanRspData((uint8_t *)ble_name, sizeof(ble_name));
 	bls_ll_setAdvParam(ADVERTISING_INTERVAL, ADVERTISING_INTERVAL + 50, ADV_TYPE_CONNECTABLE_UNDIRECTED, OWN_ADDRESS_PUBLIC, 0, NULL, BLT_ENABLE_ADV_ALL, ADV_FP_NONE);
 	bls_ll_setAdvEnable(1);
@@ -178,7 +202,7 @@ void init_ble(void)
 	bls_app_registerEventCallback(BLT_EV_FLAG_CONNECT, &ble_connect_callback);
 	bls_app_registerEventCallback(BLT_EV_FLAG_TERMINATE, &ble_disconnect_callback);
 
-	///////////////////// Power Management initialization///////////////////
+	////// Power Management initialization //////////
 	blc_ll_initPowerManagement_module();
 	bls_pm_setSuspendMask(SUSPEND_ADV | DEEPSLEEP_RETENTION_ADV | SUSPEND_CONN | DEEPSLEEP_RETENTION_CONN);
 	blc_pm_setDeepsleepRetentionThreshold(95, 95);
@@ -233,4 +257,12 @@ _attribute_ram_code_ void ble_send_battery(uint8_t value)
 {
 	my_batVal[0] = value;
 	bls_att_pushNotifyData(BATT_LEVEL_INPUT_DP_H, (uint8_t *)my_batVal, 1);
+}
+
+_attribute_ram_code_ void ble_send_rxtx_notify(const uint8_t *data, uint8_t len)
+{
+	if (ble_connected && data && len > 0)
+	{
+		bls_att_pushNotifyData(RxTx_CMD_OUT_DP_H, (uint8_t *)data, len);
+	}
 }

@@ -94,7 +94,7 @@ static const USB_Descriptor_HIDReport_Datatype_t usbaud_report_desc[] = {
 
 #endif
 
-//USB HID±¨¸æÃèÊö·ûµÄ¶¨Òå
+//USB HIDï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä¶ï¿½ï¿½ï¿½
 static const USB_Descriptor_HIDReport_Datatype_t usbaud_report_desc[] = {
 		0x05, 0x0c, 0x09, 0x01, 0xa1, 0x01,
 		0x85, 0x01, 0x15, 0x00, 0x25, 0x01, 0x09, 0xcd, 0x09, 0xb5, 0x09, 0xb6,

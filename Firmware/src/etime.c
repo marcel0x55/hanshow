@@ -65,6 +65,7 @@ _attribute_ram_code_ uint8_t time_reached_period(timer_channel ch, uint32_t seco
     if (!has_ever_reached[ch])
     {
         has_ever_reached[ch] = 1;
+        last_reached_period[ch] = current_unix_time;
         return 1;
     }
     if (current_unix_time - last_reached_period[ch] >= seconds)
@@ -82,8 +83,15 @@ _attribute_ram_code_ void set_time(uint32_t time_now, uint16_t time_year, uint8_
     current_date.tm_month = time_month;
     current_date.tm_day = time_day;
     current_date.tm_week = time_week;
+    current_date.tm_min = (current_unix_time / 60) % 60;
+    current_date.tm_hour = ((current_unix_time / 60) / 60) % 24;
+    current_date.tm_sec = current_unix_time % 60;
 }
 
 _attribute_ram_code_ struct date_time get_time(void) {
     return current_date;
+}
+
+_attribute_ram_code_ uint32_t get_unix_time(void) {
+    return current_unix_time;
 }

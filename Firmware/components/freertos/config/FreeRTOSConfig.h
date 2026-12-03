@@ -41,68 +41,68 @@
  * See http://www.freertos.org/a00110.html.
  *----------------------------------------------------------*/
 
-/* 1£º ÇÀÕ¼Ê½µ÷¶È 0£ºÐ­×÷Ê½ */
+/* 1ï¿½ï¿½ ï¿½ï¿½Õ¼Ê½ï¿½ï¿½ï¿½ï¿½ 0ï¿½ï¿½Ð­ï¿½ï¿½Ê½ */
 #define configUSE_PREEMPTION                                                      1
 
-/* tc32 Ó²¼þ²»Ö§³ÖÕâÀà·½·¨ */
+/* tc32 Ó²ï¿½ï¿½ï¿½ï¿½Ö§ï¿½ï¿½ï¿½ï¿½ï¿½à·½ï¿½ï¿½ */
 #define configUSE_PORT_OPTIMISED_TASK_SELECTION                                   0
 
-/* ½«configUSE_TICKLESS_IDLEÉèÖÃÎª1ÒÔÊ¹ÓÃ µÍ¹¦ºÄÎÞµÎ´ðÄ£Ê½£¬»òÉèÖÃÎª0ÒÔÊ¹
- * µÎ´ðÖÐ¶ÏÊ¼ÖÕ±£³ÖÔËÐÐ¡£²¢·ÇËùÓÐFreeRTOS¶Ë¿Ú¶¼Ìá¹©µÍ¹¦ºÄÎÞµÎ´ðÊµÏÖ¡£*/
+/* ï¿½ï¿½configUSE_TICKLESS_IDLEï¿½ï¿½ï¿½ï¿½Îª1ï¿½ï¿½Ê¹ï¿½ï¿½ ï¿½Í¹ï¿½ï¿½ï¿½ï¿½ÞµÎ´ï¿½Ä£Ê½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Îª0ï¿½ï¿½Ê¹
+ * ï¿½Î´ï¿½ï¿½Ð¶ï¿½Ê¼ï¿½Õ±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð¡ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½FreeRTOSï¿½Ë¿Ú¶ï¿½ï¿½á¹©ï¿½Í¹ï¿½ï¿½ï¿½ï¿½ÞµÎ´ï¿½Êµï¿½Ö¡ï¿½*/
 #define configUSE_TICKLESS_IDLE                                                   1
 
 /* See into vPortSuppressTicksAndSleep source code for explanation */
 #define configUSE_TICKLESS_IDLE_SIMPLE_DEBUG                                      0
 
-/* ÏµÍ³Ê±ÖÓ */
+/* ÏµÍ³Ê±ï¿½ï¿½ */
 #define configCPU_CLOCK_HZ                                                        (16000000UL)  /*SystemCoreClock*/
 
-/* µÎ´ðÖÐ¶ÏµÄÆµÂÊ */
+/* ï¿½Î´ï¿½ï¿½Ð¶Ïµï¿½Æµï¿½ï¿½ */
 #define configTICK_RATE_HZ                                                        1000
 
-/* Ó¦ÓÃ³ÌÐòÈÎÎñ¿ÉÓÃ µÄÓÅÏÈ¼¶Êý */
+/* Ó¦ï¿½Ã³ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½È¼ï¿½ï¿½ï¿½ */
 #define configMAX_PRIORITIES                                                      ( 6 )
 
-/* ¿ÕÏÐÈÎÎñÊ¹ÓÃµÄ¶ÑÕ»´óÐ¡ µ¥Î»Îª *4 byte */
+/* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¹ï¿½ÃµÄ¶ï¿½Õ»ï¿½ï¿½Ð¡ ï¿½ï¿½Î»Îª *4 byte */
 #define configMINIMAL_STACK_SIZE                                                  ( 96 )
 
-/*FreeRTOS¶ÑÖÐ¿ÉÓÃµÄRAM(¶Ñ)×ÜÁ¿ */
+/*FreeRTOSï¿½ï¿½ï¿½Ð¿ï¿½ï¿½Ãµï¿½RAM(ï¿½ï¿½)ï¿½ï¿½ï¿½ï¿½ */
 #define configTOTAL_HEAP_SIZE                                                     ( 4096*2 )
 
-/* task Ãû×Ö³¤¶È */
+/* task ï¿½ï¿½ï¿½Ö³ï¿½ï¿½ï¿½ */
 #define configMAX_TASK_NAME_LEN                                                   ( 8 )
 
-/* Ê±¼äÒÔ'ticks'À´ºâÁ¿ - ÕâÊÇ×ÔRTOSÄÚºËÆô¶¯ÒÔÀ´tickÖÐ¶ÏÖ´ÐÐµÄ´ÎÊý
- * ½«configUSE_16_BIT_TICKS¶¨ÒåÎª1»áµ¼ÖÂTickType_t±»¶¨Òå£¨typedef'ed£©
- * ÎªÎÞ·ûºÅ16Î»ÀàÐÍ¡£½«configUSE_16_BIT_TICKS¶¨ÒåÎª0»áµ¼ÖÂTickType_t±»¶¨Òå
- * £¨typedef'ed£©ÎªÎÞ·ûºÅ32Î»ÀàÐÍ */
+/* Ê±ï¿½ï¿½ï¿½ï¿½'ticks'ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ - ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½RTOSï¿½Úºï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½tickï¿½Ð¶ï¿½Ö´ï¿½ÐµÄ´ï¿½ï¿½ï¿½
+ * ï¿½ï¿½configUSE_16_BIT_TICKSï¿½ï¿½ï¿½ï¿½Îª1ï¿½áµ¼ï¿½ï¿½TickType_tï¿½ï¿½ï¿½ï¿½ï¿½å£¨typedef'edï¿½ï¿½
+ * Îªï¿½Þ·ï¿½ï¿½ï¿½16Î»ï¿½ï¿½ï¿½Í¡ï¿½ï¿½ï¿½configUSE_16_BIT_TICKSï¿½ï¿½ï¿½ï¿½Îª0ï¿½áµ¼ï¿½ï¿½TickType_tï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
+ * ï¿½ï¿½typedef'edï¿½ï¿½Îªï¿½Þ·ï¿½ï¿½ï¿½32Î»ï¿½ï¿½ï¿½ï¿½ */
 #define configUSE_16_BIT_TICKS                                                    0
 
-/* ÔÚÖ´ÐÐÓë¿ÕÏÐÈÎÎñÏàÍ¬ÓÅÏÈ¼¶µÄÈÎÎñ¹ý³ÌÖÐ£¬¿ÕÏÐÈÎÎñÊÇ·ñ¾ßÓÐÇÀÕ¼µÄ»ú»á */
+/* ï¿½ï¿½Ö´ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Í¬ï¿½ï¿½ï¿½È¼ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ð£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ç·ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Õ¼ï¿½Ä»ï¿½ï¿½ï¿½ */
 #define configIDLE_SHOULD_YIELD                                                   0
 
-/* »¥³âËøÊ¹ÄÜ */
+/* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¹ï¿½ï¿½ */
 #define configUSE_MUTEXES                                                         0
 
-/* µÝ¹é»¥³âËøÊ¹ÄÜ */
+/* ï¿½Ý¹é»¥ï¿½ï¿½ï¿½ï¿½Ê¹ï¿½ï¿½ */
 #define configUSE_RECURSIVE_MUTEXES                                               0
 
-/* ÐÅºÅÁ¿Ê¹ÄÜ */
+/* ï¿½Åºï¿½ï¿½ï¿½Ê¹ï¿½ï¿½ */
 #define configUSE_COUNTING_SEMAPHORES                                             1
 
-/* ÒÑ¾­ÆúÓÃ */
+/* ï¿½Ñ¾ï¿½ï¿½ï¿½ï¿½ï¿½ */
 #define configUSE_ALTERNATIVE_API                                                 0    /* Deprecated! */
 
-/* ¶¨Òå¿ÉÒÔ×¢²áµÄ×î´ó¶ÓÁÐºÍÐÅºÅÁ¿*/
+/* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½×¢ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ðºï¿½ï¿½Åºï¿½ï¿½ï¿½*/
 #define configQUEUE_REGISTRY_SIZE                                                 2
 
-/* ¶ÓÁÐ¼¯Ê¹ÄÜ*/
+/* ï¿½ï¿½ï¿½Ð¼ï¿½Ê¹ï¿½ï¿½*/
 #define configUSE_QUEUE_SETS                                                      0
 
-/* Ê±¼äÆ¬Ê¹ÄÜ*/
+/* Ê±ï¿½ï¿½Æ¬Ê¹ï¿½ï¿½*/
 #define configUSE_TIME_SLICING                                                    1
 
-/* newlibÊ¹ÄÜ*/
+/* newlibÊ¹ï¿½ï¿½*/
 #define configUSE_NEWLIB_REENTRANT                                                0
 
 #define configENABLE_BACKWARD_COMPATIBILITY                                       1
@@ -111,10 +111,10 @@
 #define configUSE_IDLE_HOOK                                                       0
 #define configUSE_TICK_HOOK                                                       0
 
-/* ¶ÑÕ»¼ì²â*/
+/* ï¿½ï¿½Õ»ï¿½ï¿½ï¿½*/
 #define configCHECK_FOR_STACK_OVERFLOW                                            0
 
-/* ¶ÑÄÚ´æÉêÇë¹³×Ó¼ì²â*/
+/* ï¿½ï¿½ï¿½Ú´ï¿½ï¿½ï¿½ï¿½ë¹³ï¿½Ó¼ï¿½ï¿½*/
 #define configUSE_MALLOC_FAILED_HOOK                                              0
 
 /* Run time and task stats gathering related definitions. */
@@ -127,16 +127,16 @@
 #define configMAX_CO_ROUTINE_PRIORITIES                                           ( 2 )
 
 /* Software timer definitions. */
-/* Èí¶¨Ê±Æ÷Ê¹ÄÜ*/
+/* ï¿½ï¿½Ê±ï¿½ï¿½Ê¹ï¿½ï¿½*/
 #define configUSE_TIMERS                                                          1
 
-/* Èí¶¨Ê±Æ÷ÓÅÏÈ¼¶*/
+/* ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½ï¿½È¼ï¿½*/
 #define configTIMER_TASK_PRIORITY                                                 ( 2 )
 
-/* Èí¶¨Ê±Æ÷¶ÓÁÐ³¤¶È*/
+/* ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½ï¿½Ð³ï¿½ï¿½ï¿½*/
 #define configTIMER_QUEUE_LENGTH                                                  32
 
-/* Èí¶¨Ê±Æ÷¶ÓÁÐ¶ÑÕ»Éî¶È*/
+/* ï¿½ï¿½Ê±ï¿½ï¿½ï¿½ï¿½ï¿½Ð¶ï¿½Õ»ï¿½ï¿½ï¿½*/
 #define configTIMER_TASK_STACK_DEPTH                                              ( 80 )
 
 /* Tickless Idle configuration. */

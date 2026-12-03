@@ -90,7 +90,7 @@ static u32 usbkb_data_report_time;
 
 void usbkb_add_frame (rf_packet_keyboard_t *packet_kb)
 {
-	u8 new_data_num = packet_kb->pno;  //¸ù¾Ýpno »ñµÃ×îÐÂÊý¾ÝµÄ¸öÊý
+	u8 new_data_num = packet_kb->pno;  //ï¿½ï¿½ï¿½ï¿½pno ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ÝµÄ¸ï¿½ï¿½ï¿½
 	for(u8 i=0;i<new_data_num;i++)
 	{
 			memcpy4((int*)(&kb_dat_buff[usbkb_wptr]), (int*)(&packet_kb->data[i*sizeof(kb_data_t)]), sizeof(kb_data_t));
@@ -141,8 +141,8 @@ static void usbkb_release_media_key(void){
 }
 
 static void usbkb_release_keys(void){
-	// ²»Òªµ÷»»usbkb_release_sys_key ºÍusbkb_release_normal_key µÄË³Ðò£¬
-	// ÕâÊÇÎªÁËÈÃ usbkb_release_sys_key,  usbkb_release_media_key ÖÐ¼äÓÐÒ»¶¨ÑÓÊ±
+	// ï¿½ï¿½Òªï¿½ï¿½ï¿½ï¿½usbkb_release_sys_key ï¿½ï¿½usbkb_release_normal_key ï¿½ï¿½Ë³ï¿½ï¿½
+	// ï¿½ï¿½ï¿½ï¿½Îªï¿½ï¿½ï¿½ï¿½ usbkb_release_sys_key,  usbkb_release_media_key ï¿½Ð¼ï¿½ï¿½ï¿½Ò»ï¿½ï¿½ï¿½ï¿½Ê±
 	usbkb_release_sys_key();
 	usbkb_release_normal_key();
 	usbkb_release_media_key();
@@ -155,7 +155,7 @@ void usbkb_release_check(){
 
 }
 
-//  normal_keycode ÀïÃæ·µ»ØÆÕÍ¨°´¼ü
+//  normal_keycode ï¿½ï¿½ï¿½æ·µï¿½ï¿½ï¿½ï¿½Í¨ï¿½ï¿½ï¿½ï¿½
 int usbkb_separate_key_types(u8 *keycode, u8 cnt, u8 *normal_key, u8 *ext_key){
     STATIC_ASSERT(KB_RETURN_KEY_MAX <= KEYBOARD_REPORT_KEY_MAX);
     assert(cnt <= KB_RETURN_KEY_MAX);
@@ -349,7 +349,7 @@ void usbkb_hid_report(kb_data_t *data){
 
 
 	if(data->cnt > 0){
-		//  keycode·ÖÀà´¦Àí
+		//  keycodeï¿½ï¿½ï¿½à´¦ï¿½ï¿½
 	    normal_key_cnt = usbkb_separate_key_types(data->keycode, data->cnt, normal_keycode, &ext_key);
 	}
 

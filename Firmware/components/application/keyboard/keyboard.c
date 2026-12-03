@@ -203,7 +203,7 @@ void kb_rmv_ghost_key(u32 * pressed_matrix){
 	foreach_arr(i, drive_pins){
 		for(int j = (i+1); j < ARRAY_SIZE(drive_pins); ++j){
 			u32 mix = (pressed_matrix[i] & pressed_matrix[j]);
-			// >=2 ¸ùÏßÖØºÏ,  ÄÇ¾ÍÊÇ ghost key
+			// >=2 ï¿½ï¿½ï¿½ï¿½ï¿½Øºï¿½,  ï¿½Ç¾ï¿½ï¿½ï¿½ ghost key
 			//four or three key at "#" is pressed at the same time, should remove ghost key
 			if( mix && (!BIT_IS_POW2(mix) || (pressed_matrix[i] ^ pressed_matrix[j])) ){
 				// remove ghost keys

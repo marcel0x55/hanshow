@@ -7,68 +7,186 @@
 
 #include "etime.h"
 #include "flash.h"
+#include "pet.h"
+#include "rf_scanner.h"
 
 extern settings_struct settings;
 
 #define testPin GPIO_PD3
-void cmd_parser(void * p){
-	rf_packet_att_data_t *req = (rf_packet_att_data_t*)p;
+
+static void push_pet_telemetry(void)
+{
+	uint8_t telem[20];
+	uint8_t len = pet_pack_telemetry(telem, get_unix_time());
+	ble_send_rxtx_notify(telem, len);
+}
+
+void cmd_parser(void *p)
+{
+	rf_packet_att_data_t *req = (rf_packet_att_data_t *)p;
+	uint16_t dat_len = (req->l2capLen >= 3) ? (uint16_t)(req->l2capLen - 3) : 0;
+	if (dat_len == 0)
+		return;
+
 	uint8_t inData = req->dat[0];
-	if(inData == 0xFF){
-	gpio_set_func(testPin, AS_GPIO);
-	gpio_set_output_en(testPin, 1);
-	gpio_set_input_en(testPin, 0); 
-	sleep_ms(500);
-	}else if(inData == 0xCC){
-	gpio_set_func(GPIO_PD2, AS_GPIO);
-	gpio_set_output_en(GPIO_PD2, 1);
-	gpio_set_input_en(GPIO_PD2, 0); 
-	sleep_ms(500);
-	}else if(inData == 0x0F){
-		settings.advertising_temp_C_or_F = true;//Advertising Temp in F
-	}else if(inData == 0x0C){
-		settings.advertising_temp_C_or_F = false;//Advertising Temp in C
-	}else if(inData == 0xB1){
+	if (inData == 0xFF)
+	{
+		gpio_set_func(testPin, AS_GPIO);
+		gpio_set_output_en(testPin, 1);
+		gpio_set_input_en(testPin, 0);
+		sleep_ms(500);
+	}
+	else if (inData == 0xCC)
+	{
+		gpio_set_func(GPIO_PD2, AS_GPIO);
+		gpio_set_output_en(GPIO_PD2, 1);
+		gpio_set_input_en(GPIO_PD2, 0);
+		sleep_ms(500);
+	}
+	else if (inData == 0x0F)
+	{
+		settings.advertising_temp_C_or_F = true;
+	}
+	else if (inData == 0x0C)
+	{
+		settings.advertising_temp_C_or_F = false;
+	}
+	else if (inData == 0xB1 && dat_len >= 2)
+	{
 		epd_display_char(req->dat[1]);
-	}else if(inData == 0xB0){
-		settings.show_batt_enabled = false;//Disable battery on LCD
-	}else if(inData == 0xA0){
+	}
+	else if (inData == 0xB0)
+	{
+		settings.show_batt_enabled = false;
+	}
+	else if (inData == 0xA0 || inData == 0xA1 || inData == 0xA2)
+	{
 		settings.blinking_smiley = false;
 		settings.comfort_smiley = false;
-	}else if(inData == 0xA1){
+	}
+	else if (inData == 0xA3)
+	{
 		settings.blinking_smiley = false;
-		settings.comfort_smiley = false;
-	}else if(inData == 0xA2){ 
-		settings.blinking_smiley = false;
-		settings.comfort_smiley = false;
-	}else if(inData == 0xA3){
-		settings.blinking_smiley = false;
-		settings.comfort_smiley = true; // Comfort Indicator
-	}else if(inData == 0xAB){
-		settings.blinking_smiley = true;//Smiley blinking
-	}else if(inData == 0xFE){
-		settings.advertising_interval = req->dat[1];//Set advertising interval with second byte, value*10second / 0=main_delay
-	}else if(inData == 0xFA){
-		settings.temp_offset = req->dat[1];//Set temp offset, -12,5 - +12,5 °C
-	}else if(inData == 0xFC){
-		settings.temp_alarm_point = req->dat[1];//Set temp alarm point value divided by 10 for temp in °C
-		if(settings.temp_alarm_point==0)settings.temp_alarm_point = 1;
-	}else if(inData == 0xDD){// Set time
-		uint32_t new_time = (req->dat[1]<<24) +(req->dat[2]<<16) +(req->dat[3]<<8) +(req->dat[4]&0xff);
-		set_time(new_time, (req->dat[5]<<8) + req->dat[6], req->dat[7], req->dat[8], req->dat[9]);
-	}else if(inData == 0xDE){// Save settings in flash to default
+		settings.comfort_smiley = true;
+	}
+	else if (inData == 0xAB)
+	{
+		settings.blinking_smiley = true;
+	}
+	else if (inData == 0xFE && dat_len >= 2)
+	{
+		settings.advertising_interval = req->dat[1];
+	}
+	else if (inData == 0xFA && dat_len >= 2)
+	{
+		settings.temp_offset = req->dat[1];
+	}
+	else if (inData == 0xFC && dat_len >= 2)
+	{
+		settings.temp_alarm_point = req->dat[1];
+		if (settings.temp_alarm_point == 0)
+			settings.temp_alarm_point = 1;
+	}
+	else if (inData == 0xDD && dat_len >= 10)
+	{
+		uint32_t new_time = ((uint32_t)req->dat[1] << 24) |
+							((uint32_t)req->dat[2] << 16) |
+							((uint32_t)req->dat[3] << 8) |
+							((uint32_t)req->dat[4]);
+		set_time(new_time, (uint16_t)((req->dat[5] << 8) | req->dat[6]), req->dat[7], req->dat[8], req->dat[9]);
+		pet_runtime.need_display_refresh = 1;
+	}
+	else if (inData == 0xDE)
+	{
 		reset_settings_to_default();
 		save_settings_to_flash();
-	}else if(inData == 0xDF){// Save current settings in flash
-		save_settings_to_flash();
 	}
-	else if(inData == 0xE0){// force set an EPD model, if it wasnt detect automatically correct
+	else if (inData == 0xDF)
+	{
+		save_settings_to_flash();
+		pet_save_to_flash();
+	}
+	else if (inData == 0xE0 && dat_len >= 2)
+	{
 		set_EPD_model(req->dat[1]);
 	}
-	else if(inData == 0xE1){// force set an EPD scene
-		set_EPD_scene(req->dat[1]);
+	else if (inData == 0xE1 && dat_len >= 2)
+	{
+		uint8_t mode = req->dat[1];
+		if (mode == 0)
+		{
+			pet_enter_tamagotchi_mode();
+		}
+		else if (mode == 1 || mode == 2)
+		{
+			set_EPD_scene(mode);
+			pet_enter_classic_clock_mode();
+		}
+		else if (mode == 3)
+		{
+			pet_enter_photo_mode(0);
+		}
+		else if (mode == 4)
+		{
+			pet_start_slideshow(&slideshow_cfg);
+		}
 	}
-	else if(inData == 0xE2){// force set an EPD scene
+	else if (inData == 0xE2)
+	{
 		set_EPD_wait_flush();
+		pet_runtime.need_display_refresh = 1;
+	}
+	// ================= Tamagotchi Commands (0xC0..0xC8) =================
+	else if (inData == 0xC0) // Pet the cat
+	{
+		pet_action_pet();
+		push_pet_telemetry();
+	}
+	else if (inData == 0xC1) // Give RF treat
+	{
+		pet_action_treat();
+		push_pet_telemetry();
+	}
+	else if (inData == 0xC2 && dat_len >= 3) // Set name: [0xC2][len][chars...]
+	{
+		uint8_t nlen = req->dat[1];
+		if (nlen > (uint8_t)(dat_len - 2))
+			nlen = (uint8_t)(dat_len - 2);
+		pet_set_name((const char *)&req->dat[2], nlen);
+		push_pet_telemetry();
+	}
+	else if (inData == 0xC3 && dat_len >= 2) // LED blink mode (0=off, 1=30s, 2=10s)
+	{
+		pet_set_led_mode(req->dat[1]);
+		pet_save_to_flash();
+		push_pet_telemetry();
+	}
+	else if (inData == 0xC4 && dat_len >= 2) // RF overcrowding limit
+	{
+		rf_scanner_set_crowd_limit(req->dat[1]);
+		pet_state.crowd_limit = rf_scanner_get_stats()->crowd_limit;
+		pet_save_to_flash();
+		push_pet_telemetry();
+	}
+	else if (inData == 0xC5 && dat_len >= 2) // Tamagotchi EPD refresh interval (minutes)
+	{
+		pet_set_refresh_interval(req->dat[1]);
+		pet_save_to_flash();
+		push_pet_telemetry();
+	}
+	else if (inData == 0xC6) // Query 20-byte Tamagotchi telemetry
+	{
+		push_pet_telemetry();
+	}
+	else if (inData == 0xC7) // Reset pet progress
+	{
+		pet_reset();
+		pet_save_to_flash();
+		pet_runtime.need_display_refresh = 1;
+		push_pet_telemetry();
+	}
+	else if (inData == 0xC8) // Trigger immediate BLE RF scan window
+	{
+		rf_scanner_start_window(get_unix_time(), ble_get_connected() ? 1 : 0);
 	}
 }

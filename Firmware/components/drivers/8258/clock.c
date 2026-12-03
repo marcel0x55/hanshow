@@ -48,7 +48,7 @@ _attribute_ram_code_ void clock_init(SYS_CLK_TypeDef SYS_CLK)
 
 	if(SYS_CLK == SYS_CLK_48M_Crystal)
 	{
-		/*default c4: dcdc 1.8V  -> GD flash£º 48M clock may error £¬ need higher DCDC voltage
+		/*default c4: dcdc 1.8V  -> GD flashï¿½ï¿½ 48M clock may error ï¿½ï¿½ need higher DCDC voltage
 		          c6: dcdc 1.9V
 		*/
 		analog_write(0x0c, 0xc6);

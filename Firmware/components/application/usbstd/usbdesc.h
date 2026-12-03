@@ -352,7 +352,7 @@ typedef struct {
 
 typedef struct {
 	u32 dwLength;    // length, in bytes, of the complete extended compat ID descriptor
-	u16 bcdVersion;	 // BCD	The descriptor¡¯s version number, in binary coded decimal (BCD) format
+	u16 bcdVersion;	 // BCD	The descriptorï¿½ï¿½s version number, in binary coded decimal (BCD) format
 	u16 wIndex;      // An index that identifies the particular OS feature descriptor
 	u8 bCount;	     //The number of custom property sections
 	u8 RESERVED[7];  //Reserved
@@ -363,8 +363,8 @@ typedef struct {
 
 	u8 bFirstInterfaceNumber;  //The interface or function number
 	u8 RESERVED1;               //Reserved
-	u8 compatibleID[8];        //The function¡¯s compatible ID
-	u8 subCompatibleID[8];     //The function¡¯s subcompatible ID
+	u8 compatibleID[8];        //The functionï¿½ï¿½s compatible ID
+	u8 subCompatibleID[8];     //The functionï¿½ï¿½s subcompatible ID
 	u8 RESERVED2[6];           //Reserved
 
 }USB_MS_OS_compatID_Function_t;

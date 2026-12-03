@@ -348,8 +348,8 @@ extern void rf_get_acc_code_pipe(unsigned char pipe, unsigned char *addr);
 *	@brief		this function is to enable/disable each access_code channel for
 *				RF Rx terminal.
 *	@param[in]	pipe  	Bit0~bit5 correspond to channel 0~5, respectively.
-*						0£ºDisable 1£ºEnable
-*						If ¡°enable¡± is set as 0x3f (i.e. 00111111),
+*						0ï¿½ï¿½Disable 1ï¿½ï¿½Enable
+*						If ï¿½ï¿½enableï¿½ï¿½ is set as 0x3f (i.e. 00111111),
 *						all access_code channels (0~5) are enabled.
 *	@return	 	none
 */
@@ -361,8 +361,8 @@ static inline void rf_rx_acc_code_enable(unsigned char pipe)
 /**
 *	@brief		this function is to select access_code channel for RF Rx terminal.
 *	@param[in]	pipe  	Bit0~bit5 correspond to channel 0~5, respectively.
-*						0£ºDisable 1£ºEnable
-*						If ¡°enable¡± is set as 0x3f (i.e. 00111111),
+*						0ï¿½ï¿½Disable 1ï¿½ï¿½Enable
+*						If ï¿½ï¿½enableï¿½ï¿½ is set as 0x3f (i.e. 00111111),
 *						all access_code channels (0~5) are enabled.
 *	@return	 	none
 */
@@ -464,7 +464,7 @@ static inline unsigned char rf_tx_finish(void)
 *	@brief	  	This function serves to clear the Tx finish flag bit.
 *				After all packet data are sent, corresponding Tx finish flag bit
 *				will be set as 1.By reading this flag bit, it can check whether
-*				packet transmission is finished. After the check, it¡¯s needed to
+*				packet transmission is finished. After the check, itï¿½ï¿½s needed to
 *				manually clear this flag bit so as to avoid misjudgment.
 *   @param      none
 *	@return	 	none
@@ -490,17 +490,17 @@ static inline unsigned char rf_is_rx_finish(void)
 /**
 *	@brief	  	This function is to set rx buffer
 *
-*	@param[out]	RF_RxAddr  	Pointer for Rx buffer in RAM(Generally it¡¯s starting
+*	@param[out]	RF_RxAddr  	Pointer for Rx buffer in RAM(Generally itï¿½ï¿½s starting
 *							address of an array.Should be 4-byte aligned)
-*	@param[in]	size   		Rx buffer size (It¡¯s an integral multiple of 16)
-*	@param[in]	PingpongEn 	Enable/Disable Ping-Pong buffer 1£ºEnable 0£ºDisable
+*	@param[in]	size   		Rx buffer size (Itï¿½ï¿½s an integral multiple of 16)
+*	@param[in]	PingpongEn 	Enable/Disable Ping-Pong buffer 1ï¿½ï¿½Enable 0ï¿½ï¿½Disable
 *							Note:
-*							When ¡°PingpongEn¡± is set as 0, received RF data will
-*							be stored in RAM pointed by ¡° RF_RxAddr¡±.
-*							When ¡°PingpongEn¡± is set as 1, received RF data will
+*							When ï¿½ï¿½PingpongEnï¿½ï¿½ is set as 0, received RF data will
+*							be stored in RAM pointed by ï¿½ï¿½ RF_RxAddrï¿½ï¿½.
+*							When ï¿½ï¿½PingpongEnï¿½ï¿½ is set as 1, received RF data will
 *							be stored in buffer0 and buffer1 successively.
 *							The RAM size reserved for received RF data should be
-*							double of ¡°Size¡±.
+*							double of ï¿½ï¿½Sizeï¿½ï¿½.
 *
 *	@return	 	none
 */
@@ -509,7 +509,7 @@ extern void  rf_rx_buffer_set(unsigned char *  RF_RxAddr, int size, unsigned cha
 
 /**
 *	@brief	  	This function serves to  reconfigure the buffer
-*	@param[out]	RF_RxAddr  	Pointer for Rx buffer in RAM(Generally it¡¯s starting
+*	@param[out]	RF_RxAddr  	Pointer for Rx buffer in RAM(Generally itï¿½ï¿½s starting
 *							address of an array.Should be 4-byte aligned)
 *	@return	 	Yes: 1, NO: 0.
 */
@@ -533,7 +533,7 @@ static inline unsigned char rf_is_rx_right(void)
 *	@brief	  	This function serves to clear the Rx finish flag bit.
 *				After all packet data are resive, corresponding Rx finish flag bit
 *				will be set as 1.By reading this flag bit, it can check whether
-*				packet transmission is finished. After the check, it¡¯s needed to
+*				packet transmission is finished. After the check, itï¿½ï¿½s needed to
 *				manually clear this flag bit so as to avoid misjudgment.
 *   @param      none
 *	@return	 	none
@@ -567,7 +567,7 @@ extern void rf_start_btx (void* addr, unsigned int tick);
 *	@brief	  	This function serves to start Rx of auto mode. In this mode,
 *				RF module stays in Rx status until a packet is received or it fails to receive packet when timeout expires.
 *				Timeout duration is set by the parameter "tick".
-*				The address to store received data is set by the function ¡°addr¡±.
+*				The address to store received data is set by the function ï¿½ï¿½addrï¿½ï¿½.
 *	@param[in]	addr - The address to store received data.
 *	@param[in]	tick - Unit is us. It indicates timeout duration in Rx status.Max value: 0xffffff (16777215)
 *	@return	 	none
@@ -596,8 +596,8 @@ extern void rf_start_srx  (unsigned int tick);
 *				In this mode, a packet is sent first,RF module waits for 10us,
 *				stays in Rx status until data is received or timeout expires,
 *				then exits this mode.Timeout duration is set by the parameter
-*				¡°timeout_us¡±.The address to store received data is set by the
-*				function ¡°RF_RxBufferSet¡±.
+*				ï¿½ï¿½timeout_usï¿½ï¿½.The address to store received data is set by the
+*				function ï¿½ï¿½RF_RxBufferSetï¿½ï¿½.
 *
 *	@param[in]	addr  Tx packet address in RAM. Should be 4-byte aligned.
 *	@param[in]	tick   	Tick value of system timer. It determines when
@@ -622,7 +622,7 @@ extern void rf_start_stx2rx  (void* addr, unsigned int tick);
 *				If it fails to receive packet when timeout expires, RF module
 *				will directly exit this mode.Timeout duration is set by the
 *				parameter "timeout_us".	The address to store received data is set
-*				by the function ¡°RF_RxBufferSet¡±.
+*				by the function ï¿½ï¿½RF_RxBufferSetï¿½ï¿½.
 *
 *	@param[in]	addr 	Tx packet address in RAM. Should be 4-byte aligned.
 *	@param[in]	tick   Tick value of system timer. It determines when to

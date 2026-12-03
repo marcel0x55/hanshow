@@ -110,7 +110,7 @@ _attribute_ram_code_ __attribute__((naked)) static void restoreActiveTask( void 
 	asm("tadd		r1, #64 "); 	// bottom of SP
 	asm("tmov		r13, r1 "); 	// set task SP
 
-	//	进入中断模式
+	//	锟斤拷锟斤拷锟叫讹拷模式
 	asm("tloadr 	r0, _CPSR_IRQ_ ");			// don't worry CPSR, be will overide later
 	asm("tmcsr		r0");			// switch to irq mode
 	

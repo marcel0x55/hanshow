@@ -1,0 +1,271 @@
+#include "tl_common.h"
+#include "rf_scanner.h"
+#include "stack/ble/ble.h"
+#include "app_config.h"
+
+typedef struct {
+    uint8_t mac[6];
+    uint8_t used;
+} rf_mac_slot_t;
+
+typedef struct {
+    uint8_t  mac[6];
+    uint8_t  type;
+    int8_t   rssi;
+    uint32_t last_seen_sec;
+    uint8_t  used;
+} rf_tracker_slot_t;
+
+RAM rf_scan_stats_t rf_stats = {
+    .scanning_active = 0,
+    .unique_devices = 0,
+    .last_unique_devices = 0,
+    .packet_count = 0,
+    .avg_rssi = -90,
+    .peak_rssi = -100,
+    .overcrowded = 0,
+    .crowd_limit = RF_DEFAULT_CROWD_LIMIT,
+    .tracker_count = 0,
+    .tracker_types = TRACKER_NONE,
+    .tracker_best_rssi = -100,
+    .last_tracker_seen_sec = 0,
+};
+
+static rf_mac_slot_t mac_cache[RF_MAX_TRACKED_MACS];
+static RAM rf_tracker_slot_t tracker_cache[RF_MAX_TRACKER_DEVICES];
+static int32_t rssi_accum = 0;
+static RAM uint32_t scan_window_start_ms = 0;
+static RAM uint32_t last_scan_start_sec = 0;
+static RAM uint32_t last_scan_now_sec = 0;
+
+static uint8_t classify_tracker_ad(const uint8_t *data, uint8_t len)
+{
+    uint8_t pos = 0;
+    while (pos + 1 < len) {
+        uint8_t ad_len = data[pos];
+        if (ad_len == 0 || (uint16_t)pos + 1 + ad_len > len) {
+            break;
+        }
+        uint8_t ad_type = data[pos + 1];
+        const uint8_t *ad_val = &data[pos + 2];
+        uint8_t val_len = ad_len - 1;
+
+        // 0xFF: Manufacturer Specific Data (Apple FindMy / AirTag)
+        if (ad_type == 0xFF && val_len >= 3) {
+            if (ad_val[0] == 0x4C && ad_val[1] == 0x00) {
+                if (ad_val[2] == 0x12 || ad_val[2] == 0x07) {
+                    return TRACKER_APPLE_FINDMY;
+                }
+            }
+        }
+        // 0x02 / 0x03: 16-bit Service UUIDs (Tile: 0xFEED/0xFEEC, SmartTag: 0xFD5A, Google FMD: 0xFE2C)
+        else if ((ad_type == 0x02 || ad_type == 0x03) && val_len >= 2) {
+            for (uint8_t i = 0; i + 1 < val_len; i += 2) {
+                uint16_t uuid16 = (uint16_t)ad_val[i] | ((uint16_t)ad_val[i + 1] << 8);
+                if (uuid16 == 0xFEED || uuid16 == 0xFEEC) return TRACKER_TILE;
+                if (uuid16 == 0xFD5A) return TRACKER_SAMSUNG;
+                if (uuid16 == 0xFE2C) return TRACKER_GOOGLE_FMD;
+            }
+        }
+        // 0x16: 16-bit Service Data
+        else if (ad_type == 0x16 && val_len >= 2) {
+            uint16_t uuid16 = (uint16_t)ad_val[0] | ((uint16_t)ad_val[1] << 8);
+            if (uuid16 == 0xFEED || uuid16 == 0xFEEC) return TRACKER_TILE;
+            if (uuid16 == 0xFD5A) return TRACKER_SAMSUNG;
+            if (uuid16 == 0xFE2C) return TRACKER_GOOGLE_FMD;
+        }
+
+        pos += (uint8_t)(ad_len + 1);
+    }
+    return TRACKER_NONE;
+}
+
+static void record_tracker(const uint8_t *mac, uint8_t type, int8_t rssi, uint32_t now_sec)
+{
+    int8_t empty_idx = -1;
+    int8_t oldest_idx = 0;
+    uint32_t oldest_time = 0xFFFFFFFF;
+
+    for (uint8_t i = 0; i < RF_MAX_TRACKER_DEVICES; i++) {
+        if (tracker_cache[i].used) {
+            if (memcmp(tracker_cache[i].mac, mac, 6) == 0) {
+                tracker_cache[i].type |= type;
+                tracker_cache[i].rssi = rssi;
+                tracker_cache[i].last_seen_sec = now_sec;
+                return;
+            }
+            if (tracker_cache[i].last_seen_sec < oldest_time) {
+                oldest_time = tracker_cache[i].last_seen_sec;
+                oldest_idx = i;
+            }
+        } else if (empty_idx < 0) {
+            empty_idx = (int8_t)i;
+        }
+    }
+
+    uint8_t target = (empty_idx >= 0) ? (uint8_t)empty_idx : (uint8_t)oldest_idx;
+    memcpy(tracker_cache[target].mac, mac, 6);
+    tracker_cache[target].type = type;
+    tracker_cache[target].rssi = rssi;
+    tracker_cache[target].last_seen_sec = now_sec;
+    tracker_cache[target].used = 1;
+}
+
+static void refresh_tracker_summary(uint32_t now_sec)
+{
+    uint8_t count = 0;
+    uint8_t types = 0;
+    int8_t best_rssi = -100;
+    uint32_t latest = 0;
+
+    for (uint8_t i = 0; i < RF_MAX_TRACKER_DEVICES; i++) {
+        if (!tracker_cache[i].used) continue;
+        if (now_sec >= tracker_cache[i].last_seen_sec &&
+            (now_sec - tracker_cache[i].last_seen_sec) > RF_TRACKER_TTL_SEC) {
+            tracker_cache[i].used = 0;
+            continue;
+        }
+        count++;
+        types |= tracker_cache[i].type;
+        if (tracker_cache[i].rssi > best_rssi) {
+            best_rssi = tracker_cache[i].rssi;
+        }
+        if (tracker_cache[i].last_seen_sec > latest) {
+            latest = tracker_cache[i].last_seen_sec;
+        }
+    }
+
+    rf_stats.tracker_count = count;
+    rf_stats.tracker_types = types;
+    rf_stats.tracker_best_rssi = best_rssi;
+    if (latest > 0) {
+        rf_stats.last_tracker_seen_sec = latest;
+    }
+}
+
+void rf_scanner_on_adv_report(const uint8_t *mac, uint8_t addr_type, uint8_t event_type,
+                              const uint8_t *data, uint8_t len, int8_t rssi)
+{
+    (void)addr_type;
+    (void)event_type;
+
+    if (!rf_stats.scanning_active) return;
+
+    rf_stats.packet_count++;
+    rssi_accum += rssi;
+    if (rssi > rf_stats.peak_rssi) {
+        rf_stats.peak_rssi = rssi;
+    }
+
+    // Track unique MACs in current window
+    uint8_t found = 0;
+    for (uint8_t i = 0; i < rf_stats.unique_devices && i < RF_MAX_TRACKED_MACS; i++) {
+        if (mac_cache[i].used && memcmp(mac_cache[i].mac, mac, 6) == 0) {
+            found = 1;
+            break;
+        }
+    }
+    if (!found && rf_stats.unique_devices < RF_MAX_TRACKED_MACS) {
+        uint8_t idx = rf_stats.unique_devices++;
+        memcpy(mac_cache[idx].mac, mac, 6);
+        mac_cache[idx].used = 1;
+    }
+
+    // Check for tracking beacons (AirTag / FindMy / Tile / SmartTag / Google FMD)
+    if (data != NULL && len > 0) {
+        uint8_t ttype = classify_tracker_ad(data, len);
+        if (ttype != TRACKER_NONE) {
+            record_tracker(mac, ttype, rssi, last_scan_now_sec);
+            refresh_tracker_summary(last_scan_now_sec);
+        }
+    }
+}
+
+void rf_scanner_init(void)
+{
+    memset(mac_cache, 0, sizeof(mac_cache));
+    memset(tracker_cache, 0, sizeof(tracker_cache));
+    if (rf_stats.crowd_limit == 0) {
+        rf_stats.crowd_limit = RF_DEFAULT_CROWD_LIMIT;
+    }
+}
+
+void rf_scanner_set_crowd_limit(uint8_t limit)
+{
+    rf_stats.crowd_limit = (limit < 3) ? 3 : limit;
+}
+
+void rf_scanner_start_window(uint32_t now_sec, uint8_t is_connected)
+{
+    if (rf_stats.scanning_active) return;
+
+    memset(mac_cache, 0, sizeof(mac_cache));
+    rf_stats.unique_devices = 0;
+    rf_stats.packet_count = 0;
+    rf_stats.peak_rssi = -100;
+    rssi_accum = 0;
+    last_scan_now_sec = now_sec;
+    last_scan_start_sec = now_sec;
+    scan_window_start_ms = clock_time();
+    rf_stats.scanning_active = 1;
+
+    blc_ll_setScanParameter(SCAN_TYPE_PASSIVE, SCAN_INTERVAL_100MS, SCAN_WINDOW_50MS,
+                            OWN_ADDRESS_PUBLIC, SCAN_FP_ALLOW_ADV_ANY);
+    if (is_connected) {
+        blc_ll_addScanningInConnSlaveRole();
+    } else {
+        blc_ll_addScanningInAdvState();
+    }
+    blc_ll_setScanEnable(BLC_SCAN_ENABLE, DUP_FILTER_DISABLE);
+}
+
+void rf_scanner_stop_window(uint32_t now_sec)
+{
+    if (!rf_stats.scanning_active) return;
+
+    blc_ll_setScanEnable(BLC_SCAN_DISABLE, DUP_FILTER_DISABLE);
+    blc_ll_removeScanningFromAdvState();
+    blc_ll_removeScanningFromConnSLaveRole();
+
+    rf_stats.scanning_active = 0;
+    rf_stats.last_unique_devices = rf_stats.unique_devices;
+    if (rf_stats.packet_count > 0) {
+        rf_stats.avg_rssi = (int8_t)(rssi_accum / (int32_t)rf_stats.packet_count);
+    } else {
+        rf_stats.avg_rssi = -95;
+    }
+    rf_stats.overcrowded = (rf_stats.last_unique_devices > rf_stats.crowd_limit) ? 1 : 0;
+    refresh_tracker_summary(now_sec);
+}
+
+void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transfer)
+{
+    last_scan_now_sec = now_sec;
+
+    if (rf_stats.scanning_active) {
+        // Run passive scan for ~900ms, or stop early if an upload/OTA starts
+        if (busy_transfer || clock_time_exceed(scan_window_start_ms, 900 * 1000)) {
+            rf_scanner_stop_window(now_sec);
+        }
+        return;
+    }
+
+    // Expire old tracker alerts even between scans
+    refresh_tracker_summary(now_sec);
+
+    // Periodic scan every 30 seconds (skip during active image/OTA transfer)
+    if (!busy_transfer && (last_scan_start_sec == 0 || (now_sec - last_scan_start_sec) >= 30)) {
+        rf_scanner_start_window(now_sec, is_connected);
+    }
+}
+
+const rf_scan_stats_t *rf_scanner_get_stats(void)
+{
+    return &rf_stats;
+}
+
+uint8_t rf_scanner_has_tracker_alert(uint32_t now_sec)
+{
+    refresh_tracker_summary(now_sec);
+    return (rf_stats.tracker_count > 0) ? 1 : 0;
+}

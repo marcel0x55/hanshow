@@ -5,6 +5,7 @@
 #include "vendor/common/user_config.h"
 #include "app_config.h"
 #include "drivers/8258/gpio_8258.h"
+#include "i2c.h"
 
 RAM bool i2c_sending;
 
@@ -16,11 +17,31 @@ void init_i2c(void)
 
 void send_i2c(uint8_t device_id, uint8_t *buffer, int dataLen)
 {
-	if (i2c_sending)
+	if (i2c_sending || !buffer || dataLen <= 0)
 		return;
 	i2c_sending = true;
 	i2c_set_id(device_id);
 	i2c_write_series(0, 0, (uint8_t *)buffer, dataLen);
+	i2c_sending = false;
+}
+
+void i2c_write_reg16(uint8_t device_id, uint16_t reg_addr, const uint8_t *buffer, uint16_t dataLen)
+{
+	if (i2c_sending || !buffer || dataLen == 0)
+		return;
+	i2c_sending = true;
+	i2c_set_id(device_id);
+	i2c_write_series((unsigned int)reg_addr, 2, (uint8_t *)buffer, (int)dataLen);
+	i2c_sending = false;
+}
+
+void i2c_read_reg16(uint8_t device_id, uint16_t reg_addr, uint8_t *buffer, uint16_t dataLen)
+{
+	if (i2c_sending || !buffer || dataLen == 0)
+		return;
+	i2c_sending = true;
+	i2c_set_id(device_id);
+	i2c_read_series((unsigned int)reg_addr, 2, (uint8_t *)buffer, (int)dataLen);
 	i2c_sending = false;
 }
 

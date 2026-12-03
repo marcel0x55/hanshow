@@ -1,0 +1,44 @@
+#pragma once
+
+#include <stdint.h>
+#include <stdbool.h>
+
+#define RF_MAX_TRACKED_MACS     24
+#define RF_MAX_TRACKER_DEVICES  6
+#define RF_DEFAULT_CROWD_LIMIT  12
+#define RF_TRACKER_TTL_SEC      180
+
+typedef enum {
+    TRACKER_NONE         = 0x00,
+    TRACKER_APPLE_FINDMY = 0x01,
+    TRACKER_TILE         = 0x02,
+    TRACKER_SAMSUNG      = 0x04,
+    TRACKER_GOOGLE_FMD   = 0x08,
+} tracker_type_t;
+
+typedef struct {
+    uint8_t  scanning_active;
+    uint8_t  unique_devices;
+    uint8_t  last_unique_devices;
+    uint16_t packet_count;
+    int8_t   avg_rssi;
+    int8_t   peak_rssi;
+    uint8_t  overcrowded;
+    uint8_t  crowd_limit;
+    uint8_t  tracker_count;
+    uint8_t  tracker_types;
+    int8_t   tracker_best_rssi;
+    uint32_t last_tracker_seen_sec;
+} rf_scan_stats_t;
+
+void rf_scanner_init(void);
+void rf_scanner_start_window(uint32_t now_sec, uint8_t is_connected);
+void rf_scanner_stop_window(uint32_t now_sec);
+void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transfer);
+void rf_scanner_set_crowd_limit(uint8_t limit);
+
+void rf_scanner_on_adv_report(const uint8_t *mac, uint8_t addr_type, uint8_t event_type,
+                              const uint8_t *data, uint8_t len, int8_t rssi);
+
+const rf_scan_stats_t *rf_scanner_get_stats(void);
+uint8_t rf_scanner_has_tracker_alert(uint32_t now_sec);
