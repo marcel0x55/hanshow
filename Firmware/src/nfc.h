@@ -1,6 +1,6 @@
 #pragma once
 #include <stdint.h>
-#include <stdbool.h>
+#include "tl_common.h"
 #include "main.h"
 
 #define NFC_I2C_ADDR            0xAE

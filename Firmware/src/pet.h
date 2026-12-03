@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include <stdbool.h>
+#include "tl_common.h"
 #include "rf_scanner.h"
 
 #define PET_FLASH_ADDR          0x60000

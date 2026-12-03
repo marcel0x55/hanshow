@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include <stdbool.h>
+#include "tl_common.h"
 
 #define RF_MAX_TRACKED_MACS     24
 #define RF_MAX_TRACKER_DEVICES  6

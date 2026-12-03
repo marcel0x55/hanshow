@@ -1,6 +1,6 @@
 #pragma once
 
-#include <stdbool.h>
+#include "tl_common.h"
 #include <stdint.h>
 
 void init_ble(void);

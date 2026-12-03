@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include <stdbool.h>
+#include "tl_common.h"
 
 void init_i2c(void);
 void send_i2c(uint8_t device_id, uint8_t *buffer, int dataLen);
