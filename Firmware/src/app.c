@@ -41,6 +41,7 @@ _attribute_ram_code_ void user_init_normal(void)
     battery_level = get_battery_level(battery_mv);
     temperature = (int8_t)EPD_read_temp();
     last_1s_sec = get_unix_time();
+    led_blink_pulse(LED_COLOR_GREEN, 3000);
 }
 
 _attribute_ram_code_ void user_init_deepRetn(void)
@@ -68,7 +69,7 @@ _attribute_ram_code_ void main_loop(void)
     }
 
     nfc_poll_irq(now_sec);
-    rf_scanner_tick(now_sec, ble_get_connected() ? 1 : 0, transfer_busy);
+    rf_scanner_tick(now_sec, ble_get_connected() ? 1 : 0, (transfer_busy || epd_busy) ? 1 : 0);
 
     uint8_t flag = 0;
     if (time_reached_period(Timer_CH_1, 30))
@@ -126,6 +127,10 @@ _attribute_ram_code_ void main_loop(void)
         cpu_set_gpio_wakeup(EPD_BUSY, 1, 1);
         bls_pm_setWakeupSource(PM_WAKEUP_PAD);
         bls_pm_setSuspendMask(SUSPEND_DISABLE);
+    }
+    else if (transfer_busy)
+    {
+        bls_pm_setSuspendMask(SUSPEND_ADV | SUSPEND_CONN);
     }
     else if (rf_scanner_get_stats()->scanning_active)
     {

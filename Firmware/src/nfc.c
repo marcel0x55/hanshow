@@ -14,7 +14,7 @@ static const uint8_t nfc_type2_cc[4] = {0xE1, 0x10, 0x6D, 0x00};
 static RAM uint8_t nfc_irq_prev = 1;
 static RAM uint32_t nfc_last_tap_sec = 0;
 
-_attribute_ram_code_ void init_nfc(void)
+void init_nfc(void)
 {
     uint8_t reset_cmd[sizeof(nfc_reset_seq)];
     memcpy(reset_cmd, nfc_reset_seq, sizeof(nfc_reset_seq));
@@ -230,7 +230,7 @@ bool nfc_write_ndef_text(const char *text, uint16_t text_len)
     return true;
 }
 
-_attribute_ram_code_ void nfc_poll_irq(uint32_t now_sec)
+void nfc_poll_irq(uint32_t now_sec)
 {
     uint8_t cur = gpio_read(NFC_IRQ) ? 1 : 0;
     if (nfc_irq_prev && !cur)

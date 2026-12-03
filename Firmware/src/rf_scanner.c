@@ -253,8 +253,11 @@ void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transf
     // Expire old tracker alerts even between scans
     refresh_tracker_summary(now_sec);
 
-    // Periodic scan every 30 seconds (skip during active image/OTA transfer)
-    if (!busy_transfer && (last_scan_start_sec == 0 || (now_sec - last_scan_start_sec) >= 30)) {
+    // Defer first scan until ~10s after boot, then scan every 30s (skip during transfer/EPD refresh)
+    if (last_scan_start_sec == 0) {
+        last_scan_start_sec = (now_sec >= 20) ? (now_sec - 20) : 1;
+    }
+    if (!busy_transfer && (now_sec - last_scan_start_sec) >= 30) {
         rf_scanner_start_window(now_sec, is_connected);
     }
 }

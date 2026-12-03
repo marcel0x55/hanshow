@@ -180,7 +180,6 @@ void init_ble(void)
 	blc_ll_initScanning_module(mac_public);
 	blc_ll_initConnection_module();
 	blc_ll_initSlaveRole_module();
-	blc_ll_initPowerManagement_module();
 
 	////// Host Initialization //////////
 	blc_gap_peripheral_init();
@@ -259,7 +258,7 @@ _attribute_ram_code_ void ble_send_battery(uint8_t value)
 	bls_att_pushNotifyData(BATT_LEVEL_INPUT_DP_H, (uint8_t *)my_batVal, 1);
 }
 
-_attribute_ram_code_ void ble_send_rxtx_notify(const uint8_t *data, uint8_t len)
+void ble_send_rxtx_notify(const uint8_t *data, uint8_t len)
 {
 	if (ble_connected && data && len > 0)
 	{

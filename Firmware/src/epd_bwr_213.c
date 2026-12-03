@@ -272,6 +272,7 @@ _attribute_ram_code_ uint8_t EPD_BWR_213_Display(unsigned char *image, unsigned 
     
     // Master Activation
     EPD_WriteCmd(0x20);
+    WaitMs(5);
 
     return epd_temperature;
 }

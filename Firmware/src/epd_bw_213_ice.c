@@ -256,6 +256,7 @@ _attribute_ram_code_ uint8_t EPD_BW_213_ice_Display(unsigned char *image, int si
     
     // Master Activation
     EPD_WriteCmd(0x20);
+    WaitMs(5);
 
     return epd_temperature;
 }

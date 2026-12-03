@@ -2,12 +2,14 @@ TEL_CHIP := -DCHIP_TYPE=CHIP_TYPE_8258
 
 ifeq ($(OS), Windows_NT)
 	TC32_COMPILER_PATH := "tc32_windows\\bin\\"
-	WINDOWS_PREFIX :=$(TC32_COMPILER_PATH)
-	LINUX_CHMOD := 
+	WINDOWS_PREFIX := $(TC32_COMPILER_PATH)
+	LINUX_CHMOD :=
+	PYTHON := python
 else
 	TC32_COMPILER_PATH := ./tc32_linux/bin/
 	WINDOWS_PREFIX :=
-	LINUX_CHMOD := chmod 777 -R ./tc32_linux/
+	LINUX_CHMOD := [ -d ./tc32_linux ] && chmod -R u+rx ./tc32_linux/ || true
+	PYTHON := $(shell command -v python3 2>/dev/null || command -v python 2>/dev/null)
 endif
 
 LIBS :=  -llt_8258
@@ -49,7 +51,9 @@ GCC_FLAGS := \
 -funsigned-char \
 -fshort-wchar \
 -fms-extensions \
--Wno-unused
+-Wno-unused \
+-MMD \
+-MP
 
 INCLUDE_PATHS := -I$(TEL_PATH)/components -I$(PROJECT_PATH)
 
@@ -76,8 +80,11 @@ endif
 
 # Add inputs and outputs from these tool invocations to the build variables 
 LST_FILE := $(OUT_PATH)/$(PROJECT_NAME).lst
-BIN_FILE := $(OUT_PATH)/../$(PROJECT_NAME).bin
+BIN_FILE := $(PROJECT_NAME).bin
 ELF_FILE := $(OUT_PATH)/$(PROJECT_NAME).elf
+DEPS := $(OBJS:.o=.d)
+
+-include $(wildcard $(DEPS))
 
 # All Target
 all: chmod_all pre-build main-build
@@ -99,8 +106,8 @@ $(LST_FILE): $(ELF_FILE)
 
 $(BIN_FILE): $(ELF_FILE)
 	@echo 'Create Flash image (binary format)'
-	@$(TC32_COMPILER_PATH)tc32-elf-objcopy -v -O binary $(ELF_FILE)  $(BIN_FILE)
-	@python $(TEL_PATH)/make/tl_firmware_tools.py add_crc $(BIN_FILE)
+	@$(TC32_COMPILER_PATH)tc32-elf-objcopy -v -O binary $(ELF_FILE) $(BIN_FILE)
+	@$(PYTHON) $(TEL_PATH)/make/tl_firmware_tools.py add_crc $(BIN_FILE)
 	@echo 'Finished building: $@'
 	@echo ' '
 
@@ -111,7 +118,7 @@ sizedummy: $(ELF_FILE)
 	@echo ' '
 
 clean:
-	-$(WINDOWS_PREFIX)rm $(FLASH_IMAGE) $(ELFS) $(OBJS) $(LST) $(ELF_FILE) $(BIN_FILE) $(LST_FILE)
+	-$(WINDOWS_PREFIX)rm -rf $(OUT_PATH) $(BIN_FILE) $(FLASH_IMAGE) $(ELFS) $(LST)
 	-@echo ' '
 
 pre-build:
@@ -124,5 +131,6 @@ chmod_all:
 
 secondary-outputs: $(BIN_FILE) $(LST_FILE) sizedummy
 
-.PHONY: all clean
-.SECONDARY: main-build 
+.PHONY: all main-build secondary-outputs sizedummy pre-build chmod_all clean
+.SECONDARY: main-build
+.DELETE_ON_ERROR:

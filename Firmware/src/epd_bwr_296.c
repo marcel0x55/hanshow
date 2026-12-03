@@ -253,6 +253,7 @@ _attribute_ram_code_ uint8_t EPD_BWR_296_Display(unsigned char *image, int size,
 
     // Master Activation
     EPD_WriteCmd(0x20);
+    WaitMs(5);
 
     return epd_temperature;
 }
@@ -372,6 +373,7 @@ _attribute_ram_code_ uint8_t EPD_BWR_296_Display_BWR(unsigned char *image, unsig
 
     // Master Activation
     EPD_WriteCmd(0x20);
+    WaitMs(5);
 
     return epd_temperature;
 }

@@ -40,8 +40,8 @@ const char *BLE_conn_string[] = {"BLE 0", "BLE 1"};
 RAM uint8_t epd_temperature_is_read = 0;
 RAM uint8_t epd_temperature = 0;
 
-RAM uint8_t epd_buffer[epd_buffer_size];
-RAM uint8_t epd_temp[epd_buffer_size];       // OneBitDisplay virtual buffer & BLE red plane upload
+uint8_t epd_buffer[epd_buffer_size];
+uint8_t epd_temp[epd_buffer_size];            // OneBitDisplay virtual buffer & BLE red plane upload
 uint8_t epd_red_buffer[epd_buffer_size];     // Non-retention .bss RED plane buffer for rendering/slideshows
 OBDISP obd;
 TIFFIMAGE tiff;
@@ -193,7 +193,7 @@ _attribute_ram_code_ uint8_t epd_state_handler(void)
     return epd_update_state;
 }
 
-_attribute_ram_code_ void FixBuffer(uint8_t *pSrc, uint8_t *pDst, uint16_t width, uint16_t height)
+void FixBuffer(uint8_t *pSrc, uint8_t *pDst, uint16_t width, uint16_t height)
 {
     int x, y;
     uint8_t *s, *d;
@@ -208,7 +208,7 @@ _attribute_ram_code_ void FixBuffer(uint8_t *pSrc, uint8_t *pDst, uint16_t width
     }
 }
 
-_attribute_ram_code_ void FixBufferRed(uint8_t *pSrc, uint8_t *pDst, uint16_t width, uint16_t height)
+void FixBufferRed(uint8_t *pSrc, uint8_t *pDst, uint16_t width, uint16_t height)
 {
     int x, y;
     uint8_t *s, *d;
@@ -223,7 +223,7 @@ _attribute_ram_code_ void FixBufferRed(uint8_t *pSrc, uint8_t *pDst, uint16_t wi
     }
 }
 
-_attribute_ram_code_ void TIFFDraw(TIFFDRAW *pDraw)
+void TIFFDraw(TIFFDRAW *pDraw)
 {
     uint8_t uc = 0, ucSrcMask, ucDstMask, *s, *d;
     int x, y;
@@ -248,7 +248,7 @@ _attribute_ram_code_ void TIFFDraw(TIFFDRAW *pDraw)
     }
 }
 
-_attribute_ram_code_ void epd_display_tiff(uint8_t *pData, int iSize)
+void epd_display_tiff(uint8_t *pData, int iSize)
 {
     epd_clear();
     TIFF_openRAW(&tiff, 250, 122, BITDIR_MSB_FIRST, pData, iSize, TIFFDraw);
@@ -502,7 +502,7 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
     EPD_Display(epd_buffer, epd_red_buffer, epd_buffer_size, full_or_partial);
 }
 
-_attribute_ram_code_ void epd_display(struct date_time _time, uint16_t battery_mv, int16_t temperature, uint8_t full_or_partial)
+void epd_display(struct date_time _time, uint16_t battery_mv, int16_t temperature, uint8_t full_or_partial)
 {
     uint8_t battery_level;
 
@@ -552,7 +552,7 @@ _attribute_ram_code_ void epd_display(struct date_time _time, uint16_t battery_m
     EPD_Display(epd_buffer, NULL, resolution_w * resolution_h / 8, full_or_partial);
 }
 
-_attribute_ram_code_ void epd_display_char(uint8_t data)
+void epd_display_char(uint8_t data)
 {
     int i;
     for (i = 0; i < epd_buffer_size; i++)
@@ -562,7 +562,7 @@ _attribute_ram_code_ void epd_display_char(uint8_t data)
     EPD_Display(epd_buffer, NULL, epd_buffer_size, 1);
 }
 
-_attribute_ram_code_ void epd_clear(void)
+void epd_clear(void)
 {
     memset(epd_buffer, 0x00, epd_buffer_size);
     memset(epd_temp, 0x00, epd_buffer_size);

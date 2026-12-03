@@ -23,7 +23,25 @@ def add_crc(args):
     fp = open(args.filename, "r+b")
     fp.seek(0, 0)
     file_content = fp.read()
-    crc32_result = zlib.crc32(file_content)
+    crc32_result = zlib.crc32(file_content) & 0xffffffff
+
+    if len(file_content) >= 0x20:
+        magic = struct.unpack('<I', file_content[0x08:0x0c])[0]
+        icload = struct.unpack('<I', file_content[0x0c:0x10])[0]
+        if magic == 0x544c4e4b:
+            ret_ram_bytes = (icload & 0xffff) * 16
+            print("32KB Retention SRAM used: %d / 32768 bytes" % ret_ram_bytes)
+            if ret_ram_bytes > 32768:
+                fp.close()
+                sys.stderr.write("ERROR: 32KB Retention SRAM overflow (%d > 32768 bytes)!\n" % ret_ram_bytes)
+                sys.exit(1)
+
+    total_size = len(file_content) + 4
+    print("Flash Image Size: %d / 131072 bytes (BLE OTA limit)" % total_size)
+    if total_size > 131072:
+        fp.close()
+        sys.stderr.write("ERROR: Firmware exceeds 128KB BLE OTA bank limit (%d > 131072 bytes)!\n" % total_size)
+        sys.exit(1)
 
     fp.seek(0, 2)
     fp.write(struct.pack('>I', crc32_result))
