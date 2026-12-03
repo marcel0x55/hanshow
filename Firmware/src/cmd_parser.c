@@ -24,7 +24,8 @@ static void push_pet_telemetry(void)
 void cmd_parser(void *p)
 {
 	rf_packet_att_data_t *req = (rf_packet_att_data_t *)p;
-	uint16_t dat_len = (req->l2capLen >= 3) ? (uint16_t)(req->l2capLen - 3) : 0;
+	rf_packet_att_write_t *wreq = (rf_packet_att_write_t *)p;
+	uint16_t dat_len = (wreq->l2capLen >= 3) ? (uint16_t)(wreq->l2capLen - 3) : 0;
 	if (dat_len == 0)
 		return;
 
