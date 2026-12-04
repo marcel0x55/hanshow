@@ -455,7 +455,15 @@ const char *pet_get_mood_caption(void)
     case PET_MOOD_HUNGRY:   return "Feed me RF..";
     case PET_MOOD_COLD:     return "Brrr! Chilly";
     case PET_MOOD_HOT:      return "Too Warm! :P";
-    case PET_MOOD_ALERT:    return "Tracker Near!";
+    case PET_MOOD_ALERT: {
+        uint8_t t = rf_scanner_get_stats()->tracker_types;
+        if (t == TRACKER_APPLE_FINDMY) return "AirTag Near!";
+        if (t == TRACKER_SAMSUNG)      return "SmartTag!";
+        if (t == TRACKER_TILE)         return "Tile Near!";
+        if (t == TRACKER_GOOGLE_FMD)   return "FMD Tag Near!";
+        if (t == TRACKER_DULT)         return "DULT Tag!";
+        return "Trackers Near!";
+    }
     case PET_MOOD_HAPPY:
     default:
         return (pet_state.stage == PET_STAGE_CYBER) ? "Cyber Purr~" : "Purring~";

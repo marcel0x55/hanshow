@@ -15,6 +15,7 @@ typedef enum {
     TRACKER_TILE         = 0x02,
     TRACKER_SAMSUNG      = 0x04,
     TRACKER_GOOGLE_FMD   = 0x08,
+    TRACKER_DULT         = 0x10,
 } tracker_type_t;
 
 typedef struct {

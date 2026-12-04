@@ -289,25 +289,25 @@ static void draw_stat_bar(OBDISP *pOBD, int x, int y, int w, int h, uint8_t pct,
     }
 }
 
-static void format_tracker_badge(char *out, const rf_scan_stats_t *rf)
+static void format_tracker_type_label(char *out, uint8_t tracker_types)
 {
-    const char *tag = "TR";
-    if (rf->tracker_types & TRACKER_APPLE_FINDMY)
-        tag = "AT";
-    else if (rf->tracker_types & TRACKER_TILE)
-        tag = "TL";
-    else if (rf->tracker_types & TRACKER_SAMSUNG)
-        tag = "ST";
-    else if (rf->tracker_types & TRACKER_GOOGLE_FMD)
-        tag = "GF";
+    uint8_t multi = (tracker_types & (tracker_types - 1)) ? 1 : 0;
+    const char *label = "TRACKER";
 
-    uint8_t cnt = rf->tracker_count;
-    if (cnt > 9)
-        cnt = 9;
-    int rssi = (int)rf->tracker_best_rssi;
-    if (rssi < -99) rssi = -99;
-    if (rssi > 0) rssi = 0;
-    sprintf(out, "!%s%u %d", tag, (unsigned)cnt, rssi);
+    if (multi)
+        label = "MULTI";
+    else if (tracker_types & TRACKER_APPLE_FINDMY)
+        label = "AIRTAG";
+    else if (tracker_types & TRACKER_SAMSUNG)
+        label = "SMARTAG";
+    else if (tracker_types & TRACKER_TILE)
+        label = "TILE";
+    else if (tracker_types & TRACKER_GOOGLE_FMD)
+        label = "G-FMD";
+    else if (tracker_types & TRACKER_DULT)
+        label = "DULT";
+
+    strcpy(out, label);
 }
 
 static uint32_t fnv1a_32(const uint8_t *buf, uint32_t len)
@@ -707,7 +707,17 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
     sprintf(line_buf, "TEMP:%dC %s", disp_temp, temp_zone);
     obdWriteString(&obd, 0, 105, 12, line_buf, FONT_6x8, 0, 0);
 
-    sprintf(line_buf, "XP:%u  RSSI:%d", (unsigned)pet_state.xp, (int)rf->peak_rssi);
+    if (tracker_alert)
+    {
+        int trssi = (int)rf->tracker_best_rssi;
+        if (trssi < -99) trssi = -99;
+        if (trssi > 0) trssi = 0;
+        sprintf(line_buf, "TRK:%u %ddB XP:%u", (unsigned)rf->tracker_count, trssi, (unsigned)pet_state.xp);
+    }
+    else
+    {
+        sprintf(line_buf, "XP:%u  RSSI:%d", (unsigned)pet_state.xp, (int)rf->peak_rssi);
+    }
     obdWriteString(&obd, 0, 105, 14, line_buf, FONT_6x8, 0, 0);
 
     FixBuffer(epd_temp, epd_buffer, epd_width, epd_height);
@@ -720,8 +730,9 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
     // Red Scarf & cyber collar accents
     obdDrawSprite(&obd, (uint8_t *)cat_red_sprites[red_pose], CAT_SPRITE_W, CAT_SPRITE_H, CAT_SPRITE_PITCH, cat_x, cat_y, 1);
 
-    // Mood status icons in RED (consistent across HAPPY and EATING so RF feeding stays partial!)
-    if (pet_state.mood == PET_MOOD_HAPPY || pet_state.mood == PET_MOOD_EATING)
+    // Mood status icons in RED (consistent across HAPPY/EATING/COLD/HOT so partial updates don't churn RED)
+    if (pet_state.mood == PET_MOOD_HAPPY || pet_state.mood == PET_MOOD_EATING ||
+        pet_state.mood == PET_MOOD_COLD  || pet_state.mood == PET_MOOD_HOT)
     {
         obdDrawSprite(&obd, (uint8_t *)icon_heart_8x8, 8, 8, 1, 84, 16, 1);
     }
@@ -750,11 +761,11 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
         obdWriteString(&obd, 0, 186, 10, "CROWD!", FONT_6x8, 1, 0);
     }
 
-    // Small, unobtrusive RED tracker warning badge in top-right (~62x9px)
+    // Static RED tracker type badge in top-right (~62x9px); live count/RSSI updates in BW partial plane
     if (tracker_alert)
     {
         char tbadge[16];
-        format_tracker_badge(tbadge, rf);
+        format_tracker_type_label(tbadge, rf->tracker_types);
         obdDrawSprite(&obd, (uint8_t *)icon_tracker_9x9, 9, 9, 2, 184, 0, 1);
         obdWriteString(&obd, 0, 195, 0, tbadge, FONT_6x8, 1, 0);
     }

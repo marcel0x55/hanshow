@@ -58,29 +58,57 @@ static uint8_t classify_tracker_ad(const uint8_t *data, uint8_t len)
         const uint8_t *ad_val = &data[pos + 2];
         uint8_t val_len = ad_len - 1;
 
-        // 0xFF: Manufacturer Specific Data (Apple FindMy / AirTag)
-        if (ad_type == 0xFF && val_len >= 3) {
-            if (ad_val[0] == 0x4C && ad_val[1] == 0x00) {
-                if (ad_val[2] == 0x12 || ad_val[2] == 0x07) {
+        // 0xFF: Manufacturer Specific Data (Apple FindMy / AirTag 0x004C)
+        // Skip 0x07 (AirPods/Beats Proximity Pairing) and short 0x12 payloads (len <= 0x04 = near-owner mode).
+        // Only separated/lost AirTags broadcast full FindMy public-key payloads (sub-len >= 0x10, typically 0x19).
+        if (ad_type == 0xFF && val_len >= 5) {
+            if (ad_val[0] == 0x4C && ad_val[1] == 0x00 && ad_val[2] == 0x12) {
+                uint8_t fm_len = ad_val[3];
+                if (fm_len >= 0x10) {
                     return TRACKER_APPLE_FINDMY;
                 }
             }
         }
-        // 0x02 / 0x03: 16-bit Service UUIDs (Tile: 0xFEED/0xFEEC, SmartTag: 0xFD5A, Google FMD: 0xFE2C)
-        else if ((ad_type == 0x02 || ad_type == 0x03) && val_len >= 2) {
-            for (uint8_t i = 0; i + 1 < val_len; i += 2) {
-                uint16_t uuid16 = (uint16_t)ad_val[i] | ((uint16_t)ad_val[i + 1] << 8);
-                if (uuid16 == 0xFEED || uuid16 == 0xFEEC) return TRACKER_TILE;
-                if (uuid16 == 0xFD5A) return TRACKER_SAMSUNG;
-                if (uuid16 == 0xFE2C) return TRACKER_GOOGLE_FMD;
+        // 0x16: 16-bit Service Data (DULT, Google FMDN, Samsung SmartTag, Tile)
+        else if (ad_type == 0x16 && val_len >= 3) {
+            uint16_t uuid16 = (uint16_t)ad_val[0] | ((uint16_t)ad_val[1] << 8);
+            if (uuid16 == 0xFCB2) {
+                // IETF DULT (Detecting Unwanted Location Trackers): bit 0 of state/last byte = 1 when near owner
+                uint8_t near_owner = (val_len >= 15) ? (ad_val[14] & 0x01) : (ad_val[val_len - 1] & 0x01);
+                if (!near_owner) {
+                    if (ad_val[2] == 0x01) return TRACKER_APPLE_FINDMY;
+                    if (ad_val[2] == 0x02) return TRACKER_GOOGLE_FMD;
+                    return TRACKER_DULT;
+                }
+            } else if (uuid16 == 0xFEAA && val_len >= 4) {
+                // Google Find My Device Network: 0x40 = near owner, 0x41 = separated/unwanted tracking
+                if (ad_val[2] == 0x41) {
+                    return TRACKER_GOOGLE_FMD;
+                }
+            } else if (uuid16 == 0xFD5A) {
+                // Samsung SmartThings Find / SmartTag: state in bits [7:5]
+                // 1 = premature offline, 2 = offline/lost, 3 = overmature offline; >=4 or 0 = connected/near owner
+                uint8_t tag_state = (ad_val[2] >> 5) & 0x07;
+                if (tag_state >= 1 && tag_state <= 3) {
+                    return TRACKER_SAMSUNG;
+                }
+            } else if (uuid16 == 0xFEED) {
+                // Tile offline/unpaired beacon (0xFEEC is owner-connected session)
+                return TRACKER_TILE;
             }
         }
-        // 0x16: 16-bit Service Data
-        else if (ad_type == 0x16 && val_len >= 2) {
-            uint16_t uuid16 = (uint16_t)ad_val[0] | ((uint16_t)ad_val[1] << 8);
-            if (uuid16 == 0xFEED || uuid16 == 0xFEEC) return TRACKER_TILE;
-            if (uuid16 == 0xFD5A) return TRACKER_SAMSUNG;
-            if (uuid16 == 0xFE2C) return TRACKER_GOOGLE_FMD;
+        // 0x02 / 0x03: 16-bit Service UUIDs (Tile offline beacon 0xFEED when 0xFEEC is absent)
+        else if ((ad_type == 0x02 || ad_type == 0x03) && val_len >= 2) {
+            uint8_t has_feed = 0;
+            uint8_t has_feec = 0;
+            for (uint8_t i = 0; i + 1 < val_len; i += 2) {
+                uint16_t uuid16 = (uint16_t)ad_val[i] | ((uint16_t)ad_val[i + 1] << 8);
+                if (uuid16 == 0xFEED) has_feed = 1;
+                if (uuid16 == 0xFEEC) has_feec = 1;
+            }
+            if (has_feed && !has_feec) {
+                return TRACKER_TILE;
+            }
         }
 
         pos += (uint8_t)(ad_len + 1);
