@@ -6,36 +6,51 @@
 #include "nfc.h"
 #include "i2c.h"
 #include "pet.h"
+#include "etime.h"
 #include "main.h"
 
 static const uint8_t nfc_reset_seq[] = {0x03, 0xb5, 0xa0};
 static const uint8_t nfc_type2_cc[4] = {0xE1, 0x10, 0x6D, 0x00};
 
-static RAM uint8_t nfc_irq_prev = 1;
+static RAM uint8_t nfc_irq_armed = 0;
+static RAM uint8_t nfc_low_active = 0;
+static RAM uint32_t nfc_low_start_tick = 0;
+static RAM uint32_t nfc_boot_guard_sec = 0;
 static RAM uint32_t nfc_last_tap_sec = 0;
 
-void init_nfc(void)
+_attribute_ram_code_ void nfc_restore_gpio(void)
 {
-    uint8_t reset_cmd[sizeof(nfc_reset_seq)];
-    memcpy(reset_cmd, nfc_reset_seq, sizeof(nfc_reset_seq));
-
     gpio_write(NFC_CS, 1);
     gpio_set_func(NFC_CS, AS_GPIO);
     gpio_set_output_en(NFC_CS, 1);
     gpio_set_input_en(NFC_CS, 0);
     gpio_setup_up_down_resistor(NFC_CS, PM_PIN_PULLUP_10K);
 
+    // gpio_init(0) resets PC4 input-enable register on deep-retention wakeup
     gpio_set_func(NFC_IRQ, AS_GPIO);
     gpio_set_output_en(NFC_IRQ, 0);
     gpio_set_input_en(NFC_IRQ, 1);
     gpio_setup_up_down_resistor(NFC_IRQ, PM_PIN_PULLUP_10K);
+}
+
+void init_nfc(void)
+{
+    uint8_t reset_cmd[sizeof(nfc_reset_seq)];
+    memcpy(reset_cmd, nfc_reset_seq, sizeof(nfc_reset_seq));
+
+    nfc_restore_gpio();
 
     gpio_write(NFC_CS, 0);
     sleep_us(500);
     send_i2c(NFC_I2C_ADDR, reset_cmd, sizeof(reset_cmd));
     gpio_write(NFC_CS, 1);
+    sleep_us(500);
 
-    nfc_irq_prev = gpio_read(NFC_IRQ) ? 1 : 0;
+    nfc_irq_armed = 0;
+    nfc_low_active = 0;
+    nfc_low_start_tick = 0;
+    nfc_last_tap_sec = 0;
+    nfc_boot_guard_sec = get_unix_time() + 3;
 }
 
 bool nfc_write_bytes(uint16_t offset, const uint8_t *data, uint16_t len)
@@ -230,16 +245,50 @@ bool nfc_write_ndef_text(const char *text, uint16_t text_len)
     return true;
 }
 
+uint8_t nfc_is_debouncing(void)
+{
+    return nfc_low_active;
+}
+
 void nfc_poll_irq(uint32_t now_sec)
 {
-    uint8_t cur = gpio_read(NFC_IRQ) ? 1 : 0;
-    if (nfc_irq_prev && !cur)
+    // Wait until post-boot settle window passes before arming NFC field detect
+    if (now_sec < nfc_boot_guard_sec)
     {
-        if (now_sec - nfc_last_tap_sec >= 3 || nfc_last_tap_sec == 0)
-        {
-            nfc_last_tap_sec = now_sec;
-            pet_action_nfc_tap();
-        }
+        nfc_low_active = 0;
+        return;
     }
-    nfc_irq_prev = cur;
+
+    uint8_t cur = gpio_read(NFC_IRQ) ? 1 : 0;
+    if (cur)
+    {
+        nfc_low_active = 0;
+        if (!nfc_irq_armed && (nfc_last_tap_sec == 0 || (now_sec - nfc_last_tap_sec) >= 5))
+        {
+            nfc_irq_armed = 1;
+        }
+        return;
+    }
+
+    if (!nfc_irq_armed)
+    {
+        nfc_low_active = 0;
+        return;
+    }
+
+    // Require sustained 15ms active-LOW RF field detection to eliminate power/sleep glitches
+    if (!nfc_low_active)
+    {
+        nfc_low_active = 1;
+        nfc_low_start_tick = clock_time();
+        return;
+    }
+
+    if (clock_time_exceed(nfc_low_start_tick, 15 * 1000))
+    {
+        nfc_low_active = 0;
+        nfc_irq_armed = 0;
+        nfc_last_tap_sec = now_sec;
+        pet_action_nfc_tap();
+    }
 }

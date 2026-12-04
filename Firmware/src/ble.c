@@ -12,6 +12,7 @@
 #include "ble.h"
 #include "cmd_parser.h"
 #include "flash.h"
+#include "etime.h"
 #include "rf_scanner.h"
 #include "epd_ble_service.h"
 
@@ -88,6 +89,22 @@ _attribute_ram_code_ int ble_hci_event_handler(u32 h, u8 *para, int n)
 	return 0;
 }
 
+_attribute_ram_code_ void ble_init_deepRetn(void)
+{
+	// LL scanning callbacks/state in liblt_8258.a live in .bss and are zeroed by deep-retention wakeup
+	blc_ll_initScanning_module(mac_public);
+	blc_hci_le_setEventMask_cmd(HCI_LE_EVT_MASK_ADVERTISING_REPORT);
+	blc_hci_registerControllerEventHandler(ble_hci_event_handler);
+}
+
+_attribute_ram_code_ void ble_ensure_scan_ready(void)
+{
+	if (!blc_ll_procScanPktCb || !blc_ll_procScanDatCb || !blc_hci_event_handler)
+	{
+		ble_init_deepRetn();
+	}
+}
+
 _attribute_ram_code_ void app_switch_to_indirect_adv(uint8_t e, uint8_t *p, int n)
 {
 	bls_ll_setAdvParam(ADVERTISING_INTERVAL, ADVERTISING_INTERVAL + 50, ADV_TYPE_CONNECTABLE_UNDIRECTED, OWN_ADDRESS_PUBLIC, 0, NULL, BLT_ENABLE_ADV_ALL, ADV_FP_NONE);
@@ -96,6 +113,10 @@ _attribute_ram_code_ void app_switch_to_indirect_adv(uint8_t e, uint8_t *p, int 
 
 _attribute_ram_code_ void ble_disconnect_callback(uint8_t e, uint8_t *p, int n)
 {
+	if (rf_scanner_get_stats()->scanning_active)
+	{
+		rf_scanner_stop_window(get_unix_time());
+	}
 	ble_connected = 0;
 	ota_started = 0;
 	epd_ble_reset_transfer();
@@ -109,6 +130,10 @@ _attribute_ram_code_ void user_set_rf_power(uint8_t e, uint8_t *p, int n)
 
 _attribute_ram_code_ void ble_connect_callback(uint8_t e, uint8_t *p, int n)
 {
+	if (rf_scanner_get_stats()->scanning_active)
+	{
+		rf_scanner_stop_window(get_unix_time());
+	}
 	ble_connected = 1;
 	ota_started = 0;
 	ble_set_connection_speed(200);

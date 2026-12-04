@@ -20,6 +20,7 @@ uint8_t map[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
 _attribute_ram_code_ void init_time(void)
 {
     one_second_trimmed += time_trime;
+    last_clock_increase = clock_time();
     current_unix_time = 1709856857;
     current_date.tm_year = 2024;
     current_date.tm_month = 3;
@@ -42,7 +43,9 @@ _attribute_ram_code_ void handler_time(void)
         current_date.tm_sec = current_unix_time % 60;
 
         if (current_unix_time % 86400 == 0) {
-            current_date.tm_month = current_date.tm_month % 12;
+            if (current_date.tm_month < 1 || current_date.tm_month > 12) {
+                current_date.tm_month = 1;
+            }
             if (current_date.tm_day + 1 > map[current_date.tm_month - 1]) {
                 current_date.tm_day = 1;
                 if (current_date.tm_month + 1 > 12) {

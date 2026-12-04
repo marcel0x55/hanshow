@@ -114,14 +114,9 @@ void cmd_parser(void *p)
 	else if (inData == 0xE1 && dat_len >= 2)
 	{
 		uint8_t mode = req->dat[1];
-		if (mode == 0)
+		if (mode == 0 || mode == 1 || mode == 2)
 		{
 			pet_enter_tamagotchi_mode();
-		}
-		else if (mode == 1 || mode == 2)
-		{
-			set_EPD_scene(mode);
-			pet_enter_classic_clock_mode();
 		}
 		else if (mode == 3)
 		{
@@ -136,6 +131,7 @@ void cmd_parser(void *p)
 	{
 		set_EPD_wait_flush();
 		pet_runtime.need_display_refresh = 1;
+		pet_runtime.force_full_refresh = 1;
 	}
 	// ================= Tamagotchi Commands (0xC0..0xC8) =================
 	else if (inData == 0xC0) // Pet the cat

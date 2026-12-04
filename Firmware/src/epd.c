@@ -19,24 +19,19 @@
 #include "OneBitDisplay.h"
 #include "TIFF_G4.h"
 extern const uint8_t ucMirror[];
-#include "font_60.h"
-#include "font16.h"
-#include "font16zh.h"
-#include "font30.h"
 
 RAM uint8_t epd_model = 0; // 0 = Undetected, 1 = BW213, 2 = BWR213, 3 = BWR154, 4 = BW213ICE, 5 = BWR296
-const char *epd_model_string[] = {"NC", "BW213", "BWR213", "BWR154", "213ICE", "BWR296"};
 RAM uint8_t epd_update_state = 0;
-
-RAM uint8_t epd_scene = 1;
 RAM uint8_t epd_wait_update = 0;
 
-RAM uint8_t hour_refresh = 100;
-RAM uint8_t minute_refresh = 100;
-static RAM uint8_t tama_last_min = 100;
-static RAM uint8_t tama_min_elapsed = 0;
+static RAM uint32_t last_full_refresh_sec = 0;
+static RAM uint32_t last_partial_refresh_sec = 0;
+static RAM uint32_t last_red_hash = 0;
+static RAM uint8_t has_drawn_once = 0;
+static RAM uint8_t last_drawn_min = 100;
+static RAM uint8_t last_rf_devs_drawn = 0xFF;
+static RAM uint8_t anim_frame = 0;
 
-const char *BLE_conn_string[] = {"BLE 0", "BLE 1"};
 RAM uint8_t epd_temperature_is_read = 0;
 RAM uint8_t epd_temperature = 0;
 
@@ -49,12 +44,6 @@ TIFFIMAGE tiff;
 void set_EPD_model(uint8_t model_nr)
 {
     epd_model = model_nr;
-}
-
-void set_EPD_scene(uint8_t scene)
-{
-    epd_scene = scene;
-    set_EPD_wait_flush();
 }
 
 void set_EPD_wait_flush(void)
@@ -321,6 +310,30 @@ static void format_tracker_badge(char *out, const rf_scan_stats_t *rf)
     sprintf(out, "!%s%u %d", tag, (unsigned)cnt, rssi);
 }
 
+static uint32_t fnv1a_32(const uint8_t *buf, uint32_t len)
+{
+    uint32_t hash = 2166136261u;
+    for (uint32_t i = 0; i < len; i++)
+    {
+        hash ^= buf[i];
+        hash *= 16777619u;
+    }
+    return hash;
+}
+
+static void draw_tiny_sparkle(OBDISP *pOBD, int x, int y)
+{
+    obdDrawLine(pOBD, x - 2, y, x + 2, y, 1, 0);
+    obdDrawLine(pOBD, x, y - 2, x, y + 2, 1, 0);
+}
+
+static void draw_tiny_z(OBDISP *pOBD, int x, int y)
+{
+    obdDrawLine(pOBD, x, y, x + 3, y, 1, 0);
+    obdDrawLine(pOBD, x + 3, y, x, y + 3, 1, 0);
+    obdDrawLine(pOBD, x, y + 3, x + 3, y + 3, 1, 0);
+}
+
 void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t temperature, uint8_t full_or_partial)
 {
     if (epd_update_state)
@@ -333,13 +346,14 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
     const rf_scan_stats_t *rf = rf_scanner_get_stats();
     uint8_t tracker_alert = rf_scanner_has_tracker_alert(now_sec);
     uint8_t batt_pct = get_battery_level(battery_mv);
-    int disp_temp = (int)pet_runtime.last_temp_c;
-    if (temperature != 0 && pet_runtime.last_temp_c == 22)
+    int disp_temp = (int)(int8_t)temperature;
+    if (disp_temp == 0 && pet_runtime.last_temp_c != 22)
     {
-        disp_temp = (int)(int8_t)EPD_read_temp();
+        disp_temp = (int)pet_runtime.last_temp_c;
     }
 
     uint8_t pose = select_cat_pose();
+    uint8_t frame = anim_frame;
     const int cat_x = 21;
     const int cat_y = 30;
     const char *stage_str = (pet_state.stage == PET_STAGE_CYBER) ? "CYBER"
@@ -375,20 +389,73 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
     obdDrawLine(&obd, 0, 11, 249, 11, 1, 0);
     obdDrawLine(&obd, 99, 11, 99, 121, 1, 0);
 
-    // Left panel: Stage label + Black Cat body + clear Red Scarf bits + Ground + Caption
+    // Left panel: Stage label + Animated Ambient Icons + Cat Sprite + Ground + Caption
     obdWriteString(&obd, 0, 4, 2, (char *)stage_str, FONT_6x8, 0, 0);
 
     if (pet_state.mood == PET_MOOD_EATING)
     {
-        obdDrawSprite(&obd, (uint8_t *)icon_rf_10x8, 10, 8, 2, 82, 16, 1);
+        obdDrawSprite(&obd, (uint8_t *)icon_rf_10x8, 10, 8, 2, 82, (frame & 1) ? 14 : 17, 1);
+        if (frame & 1)
+        {
+            draw_tiny_sparkle(&obd, 11, 44);
+        }
     }
     else if (pet_state.mood == PET_MOOD_SLEEPING)
     {
-        obdDrawSprite(&obd, (uint8_t *)icon_zzz_8x10, 8, 10, 1, 84, 15, 1);
+        if (frame & 1)
+        {
+            obdDrawSprite(&obd, (uint8_t *)icon_zzz_8x10, 8, 10, 1, 79, 13, 1);
+            draw_tiny_z(&obd, 11, 42);
+        }
+        else
+        {
+            obdDrawSprite(&obd, (uint8_t *)icon_zzz_8x10, 8, 10, 1, 84, 15, 1);
+        }
+    }
+    else if (pet_state.mood == PET_MOOD_HAPPY)
+    {
+        // Keep clear of the RED heart at (84, 16) and cat sprite/scarf
+        if (frame & 1)
+        {
+            draw_tiny_sparkle(&obd, 82, 36);
+            obdSetPixel(&obd, 12, 48, 1, 0);
+        }
+        else
+        {
+            draw_tiny_sparkle(&obd, 12, 36);
+            obdSetPixel(&obd, 82, 44, 1, 0);
+        }
     }
 
     obdDrawSprite(&obd, (uint8_t *)cat_bw_sprites[pose], CAT_SPRITE_W, CAT_SPRITE_H, CAT_SPRITE_PITCH, cat_x, cat_y, 1);
     obdDrawSprite(&obd, (uint8_t *)cat_red_sprites[pose], CAT_SPRITE_W, CAT_SPRITE_H, CAT_SPRITE_PITCH, cat_x, cat_y, 0);
+
+    // Dynamic eye blink on frame 1 of 4
+    if ((pose == CAT_POSE_HAPPY || pose == CAT_POSE_CYBER) && ((frame & 3) == 1))
+    {
+        obdRectangle(&obd, cat_x + 16, cat_y + 13, cat_x + 20, cat_y + 18, 1, 1);
+        obdRectangle(&obd, cat_x + 30, cat_y + 13, cat_x + 34, cat_y + 18, 1, 1);
+        obdSetPixel(&obd, cat_x + 16, cat_y + 17, 0, 0);
+        obdSetPixel(&obd, cat_x + 17, cat_y + 16, 0, 0);
+        obdSetPixel(&obd, cat_x + 18, cat_y + 15, 0, 0);
+        obdSetPixel(&obd, cat_x + 19, cat_y + 16, 0, 0);
+        obdSetPixel(&obd, cat_x + 20, cat_y + 17, 0, 0);
+        obdSetPixel(&obd, cat_x + 30, cat_y + 17, 0, 0);
+        obdSetPixel(&obd, cat_x + 31, cat_y + 16, 0, 0);
+        obdSetPixel(&obd, cat_x + 32, cat_y + 15, 0, 0);
+        obdSetPixel(&obd, cat_x + 33, cat_y + 16, 0, 0);
+        obdSetPixel(&obd, cat_x + 34, cat_y + 17, 0, 0);
+    }
+
+    // Dynamic tail wag on frame 2 of 4 (strictly outside RED scarf area)
+    if ((pose == CAT_POSE_HAPPY || pose == CAT_POSE_EATING || pose == CAT_POSE_CYBER) && ((frame & 3) == 2))
+    {
+        obdRectangle(&obd, cat_x + 42, cat_y + 26, cat_x + 47, cat_y + 39, 0, 1);
+        obdDrawLine(&obd, cat_x + 43, cat_y + 39, cat_x + 48, cat_y + 27, 1, 0);
+        obdDrawLine(&obd, cat_x + 44, cat_y + 39, cat_x + 49, cat_y + 27, 1, 0);
+        obdDrawLine(&obd, cat_x + 45, cat_y + 39, cat_x + 50, cat_y + 28, 1, 0);
+        obdRectangle(&obd, cat_x + 48, cat_y + 26, cat_x + 50, cat_y + 27, 1, 1);
+    }
 
     obdDrawLine(&obd, 6, 85, 92, 85, 1, 0);
     obdWriteString(&obd, 0, 4, 12, (char *)pet_get_mood_caption(), FONT_6x8, 0, 0);
@@ -499,57 +566,22 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
 
     FixBufferRed(epd_temp, epd_red_buffer, epd_width, epd_height);
 
-    EPD_Display(epd_buffer, epd_red_buffer, epd_buffer_size, full_or_partial);
-}
+    // Automatically promote partial -> full if first draw or any RED pixel changed
+    uint32_t red_hash = fnv1a_32(epd_red_buffer, epd_buffer_size);
+    uint8_t use_full = (full_or_partial || !has_drawn_once || (red_hash != last_red_hash)) ? 1 : 0;
 
-void epd_display(struct date_time _time, uint16_t battery_mv, int16_t temperature, uint8_t full_or_partial)
-{
-    uint8_t battery_level;
+    EPD_Display(epd_buffer, epd_red_buffer, epd_buffer_size, use_full);
 
-    if (epd_update_state)
-        return;
-
-    if (!epd_model)
+    has_drawn_once = 1;
+    last_red_hash = red_hash;
+    last_partial_refresh_sec = now_sec;
+    if (use_full)
     {
-        EPD_detect_model();
+        last_full_refresh_sec = now_sec;
     }
-    uint16_t resolution_w = 250;
-    uint16_t resolution_h = 128;
-    if (epd_model == 3)
-    {
-        resolution_w = 200;
-        resolution_h = 200;
-    }
-    else if (epd_model == 4)
-    {
-        resolution_w = 212;
-        resolution_h = 104;
-    }
-    else if (epd_model == 5)
-    {
-        resolution_w = 296;
-        resolution_h = 128;
-    }
-
-    epd_clear();
-
-    obdCreateVirtualDisplay(&obd, resolution_w, resolution_h, epd_temp);
-    obdFill(&obd, 0, 0);
-
-    char buff[100];
-    battery_level = get_battery_level(battery_mv);
-    sprintf(buff, "S24_%02X%02X%02X %s", mac_public[2], mac_public[1], mac_public[0], epd_model_string[epd_model]);
-    obdWriteStringCustom(&obd, (GFXfont *)&Dialog_plain_16, 2, 16, (char *)buff, 1);
-    sprintf(buff, "%s", BLE_conn_string[ble_get_connected()]);
-    obdWriteStringCustom(&obd, (GFXfont *)&Dialog_plain_16, 200, 16, (char *)buff, 1);
-    sprintf(buff, "%02d:%02d", _time.tm_hour, _time.tm_min);
-    obdWriteStringCustom(&obd, (GFXfont *)&DSEG14_Classic_Mini_Regular_40, 52, 63, (char *)buff, 1);
-    sprintf(buff, "---%d'C---", (int)(int8_t)EPD_read_temp());
-    obdWriteStringCustom(&obd, (GFXfont *)&Special_Elite_Regular_30, 25, 94, (char *)buff, 1);
-    sprintf(buff, "Battery %dmV  %d%%", battery_mv, battery_level);
-    obdWriteStringCustom(&obd, (GFXfont *)&Dialog_plain_16, 10, 117, (char *)buff, 1);
-    FixBuffer(epd_temp, epd_buffer, resolution_w, resolution_h);
-    EPD_Display(epd_buffer, NULL, resolution_w * resolution_h / 8, full_or_partial);
+    last_drawn_min = (uint8_t)_time.tm_min;
+    last_rf_devs_drawn = rf->last_unique_devices;
+    anim_frame++;
 }
 
 void epd_display_char(uint8_t data)
@@ -567,36 +599,6 @@ void epd_clear(void)
     memset(epd_buffer, 0x00, epd_buffer_size);
     memset(epd_temp, 0x00, epd_buffer_size);
     memset(epd_red_buffer, 0x00, epd_buffer_size);
-}
-
-void update_time_scene(struct date_time _time, uint16_t battery_mv, int16_t temperature, void (*scene)(struct date_time, uint16_t, int16_t, uint8_t))
-{
-    if (epd_update_state)
-        return;
-
-    if (!epd_model)
-    {
-        EPD_detect_model();
-    }
-
-    if (epd_wait_update)
-    {
-        scene(_time, battery_mv, temperature, 1);
-        epd_wait_update = 0;
-    }
-    else if (_time.tm_min != minute_refresh)
-    {
-        minute_refresh = _time.tm_min;
-        if (_time.tm_hour != hour_refresh)
-        {
-            hour_refresh = _time.tm_hour;
-            scene(_time, battery_mv, temperature, 1);
-        }
-        else
-        {
-            scene(_time, battery_mv, temperature, 0);
-        }
-    }
 }
 
 void epd_update(struct date_time _time, uint16_t battery_mv, int16_t temperature)
@@ -621,118 +623,51 @@ void epd_update(struct date_time _time, uint16_t battery_mv, int16_t temperature
         }
         break;
 
-    case DISPLAY_MODE_CLASSIC_CLOCK:
-        if (pet_runtime.need_display_refresh)
-        {
-            pet_runtime.need_display_refresh = 0;
-            epd_wait_update = 1;
-        }
-        if (epd_scene == 2)
-        {
-            update_time_scene(_time, battery_mv, temperature, epd_display_time_with_date);
-        }
-        else
-        {
-            update_time_scene(_time, battery_mv, temperature, epd_display);
-        }
-        break;
-
     case DISPLAY_MODE_TAMAGOTCHI:
     default:
-        if (pet_runtime.need_display_refresh || epd_wait_update)
+    {
+        uint32_t now_sec = get_unix_time();
+        if (now_sec < last_full_refresh_sec)
+            last_full_refresh_sec = now_sec;
+        if (now_sec < last_partial_refresh_sec)
+            last_partial_refresh_sec = now_sec;
+
+        uint32_t full_interval_sec = (uint32_t)pet_state.refresh_interval_min * 60u;
+        if (full_interval_sec < 300u)
+            full_interval_sec = 300u;
+
+        uint8_t do_full = (!has_drawn_once ||
+                           pet_runtime.force_full_refresh ||
+                           epd_wait_update ||
+                           (now_sec - last_full_refresh_sec) >= full_interval_sec) ? 1 : 0;
+
+        const rf_scan_stats_t *rf = rf_scanner_get_stats();
+        uint8_t rf_changed = (rf->last_unique_devices != last_rf_devs_drawn) ? 1 : 0;
+        uint8_t activity = (pet_runtime.need_display_refresh ||
+                            rf->last_unique_devices > 0 ||
+                            rf_changed ||
+                            ble_get_connected() ||
+                            rf_scanner_has_tracker_alert(now_sec) ||
+                            pet_state.mood != PET_MOOD_SLEEPING) ? 1 : 0;
+
+        uint8_t minute_changed = ((uint8_t)_time.tm_min != last_drawn_min) ? 1 : 0;
+        uint8_t partial_due = (((now_sec - last_partial_refresh_sec) >= 30u && activity) ||
+                               (rf_changed && (now_sec - last_partial_refresh_sec) >= 8u)) ? 1 : 0;
+
+        if (do_full || pet_runtime.need_display_refresh || partial_due || minute_changed)
         {
             pet_runtime.need_display_refresh = 0;
+            pet_runtime.rf_update_pending = 0;
+            pet_runtime.force_full_refresh = 0;
             epd_wait_update = 0;
-            tama_last_min = (uint8_t)_time.tm_min;
-            tama_min_elapsed = 0;
-            epd_display_tamagotchi(_time, battery_mv, temperature, 1);
+            epd_display_tamagotchi(_time, battery_mv, temperature, do_full);
         }
-        else if ((uint8_t)_time.tm_min != tama_last_min)
+        else if (pet_runtime.rf_update_pending)
         {
-            tama_last_min = (uint8_t)_time.tm_min;
-            tama_min_elapsed++;
-            if (tama_min_elapsed >= pet_state.refresh_interval_min)
-            {
-                tama_min_elapsed = 0;
-                epd_display_tamagotchi(_time, battery_mv, temperature, 1);
-            }
+            pet_runtime.rf_update_pending = 0;
         }
         break;
     }
+    }
 }
 
-void epd_display_time_with_date(struct date_time _time, uint16_t battery_mv, int16_t temperature, uint8_t full_or_partial)
-{
-    uint16_t battery_level;
-
-    epd_clear();
-
-    obdCreateVirtualDisplay(&obd, epd_width, epd_height, epd_temp);
-    obdFill(&obd, 0, 0);
-
-    char buff[100];
-    battery_level = get_battery_level(battery_mv);
-
-    sprintf(buff, "S24_%02X%02X%02X", mac_public[2], mac_public[1], mac_public[0]);
-    obdWriteStringCustom(&obd, (GFXfont *)&Dialog_plain_16, 2, 17, (char *)buff, 1);
-
-    if (ble_get_connected())
-    {
-        sprintf(buff, "78%s", "234");
-    }
-    else
-    {
-        sprintf(buff, "78%s", "56");
-    }
-
-    obdWriteStringCustom(&obd, (GFXfont *)&Dialog_plain_16_zh, 110, 20, (char *)buff, 1);
-
-    obdRectangle(&obd, 206, 9, 209, 13, 1, 1);
-    obdRectangle(&obd, 209, 2, 248, 21, 1, 1);
-
-    sprintf(buff, "%d", battery_level);
-    obdWriteStringCustom(&obd, (GFXfont *)&Dialog_plain_16, 213, 17, (char *)buff, 0);
-
-    obdRectangle(&obd, 0, 24, 249, 26, 1, 1);
-
-    sprintf(buff, "%02d:%02d", _time.tm_hour, _time.tm_min);
-    obdWriteStringCustom(&obd, (GFXfont *)&DSEG14_Classic_Mini_Regular_40, 12, 82, (char *)buff, 1);
-
-    sprintf(buff, "%d'C", (int)(int8_t)EPD_read_temp());
-    obdWriteStringCustom(&obd, (GFXfont *)&Dialog_plain_16, 182, 50, (char *)buff, 1);
-
-    obdRectangle(&obd, 174, 60, 249, 62, 1, 1);
-
-    sprintf(buff, "%dmV", battery_mv);
-    obdWriteStringCustom(&obd, (GFXfont *)&Dialog_plain_16, 178, 84, (char *)buff, 1);
-
-    obdRectangle(&obd, 172, 26, 174, 96, 1, 1);
-    obdRectangle(&obd, 0, 95, 249, 97, 1, 1);
-
-    sprintf(buff, "%d-%02d-%02d", _time.tm_year, _time.tm_month, _time.tm_day);
-    obdWriteStringCustom(&obd, (GFXfont *)&Dialog_plain_16, 4, 117, (char *)buff, 1);
-
-    if (_time.tm_week == 7)
-    {
-        sprintf(buff, "9:%c", _time.tm_week + 0x20 + 6);
-    }
-    else
-    {
-        sprintf(buff, "9:%c", _time.tm_week + 0x20);
-    }
-    obdWriteStringCustom(&obd, (GFXfont *)&Dialog_plain_16_zh, 104, 118, (char *)buff, 1);
-
-    if (_time.tm_hour > 7 && _time.tm_hour < 20)
-    {
-        sprintf(buff, "%s", "EFGH");
-    }
-    else
-    {
-        sprintf(buff, "%s", "ABCD");
-    }
-    obdWriteStringCustom(&obd, (GFXfont *)&Dialog_plain_16_zh, 176, 118, (char *)buff, 1);
-
-    FixBuffer(epd_temp, epd_buffer, epd_width, epd_height);
-
-    EPD_Display(epd_buffer, NULL, epd_width * epd_height / 8, full_or_partial);
-}

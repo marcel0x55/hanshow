@@ -1,5 +1,6 @@
 #include "tl_common.h"
 #include "rf_scanner.h"
+#include "ble.h"
 #include "stack/ble/ble.h"
 #include "app_config.h"
 
@@ -21,7 +22,7 @@ RAM rf_scan_stats_t rf_stats = {
     .unique_devices = 0,
     .last_unique_devices = 0,
     .packet_count = 0,
-    .avg_rssi = -90,
+    .avg_rssi = -100,
     .peak_rssi = -100,
     .overcrowded = 0,
     .crowd_limit = RF_DEFAULT_CROWD_LIMIT,
@@ -32,11 +33,17 @@ RAM rf_scan_stats_t rf_stats = {
 };
 
 static rf_mac_slot_t mac_cache[RF_MAX_TRACKED_MACS];
+static RAM uint8_t known_macs[RF_KNOWN_HISTORY_SIZE][6];
+static RAM uint8_t known_mac_head = 0;
+static RAM uint8_t known_mac_count = 0;
 static RAM rf_tracker_slot_t tracker_cache[RF_MAX_TRACKER_DEVICES];
 static int32_t rssi_accum = 0;
 static RAM uint32_t scan_window_start_ms = 0;
 static RAM uint32_t last_scan_start_sec = 0;
 static RAM uint32_t last_scan_now_sec = 0;
+static RAM uint32_t last_new_dev_flash_sec = 0;
+static RAM uint8_t new_device_pending = 0;
+static RAM uint8_t window_done_pending = 0;
 
 static uint8_t classify_tracker_ad(const uint8_t *data, uint8_t len)
 {
@@ -78,6 +85,21 @@ static uint8_t classify_tracker_ad(const uint8_t *data, uint8_t len)
         pos += (uint8_t)(ad_len + 1);
     }
     return TRACKER_NONE;
+}
+
+static uint8_t check_and_record_known_mac(const uint8_t *mac)
+{
+    for (uint8_t i = 0; i < known_mac_count; i++) {
+        if (memcmp(known_macs[i], mac, 6) == 0) {
+            return 0; // Already known
+        }
+    }
+    memcpy(known_macs[known_mac_head], mac, 6);
+    known_mac_head = (uint8_t)((known_mac_head + 1) % RF_KNOWN_HISTORY_SIZE);
+    if (known_mac_count < RF_KNOWN_HISTORY_SIZE) {
+        known_mac_count++;
+    }
+    return 1; // Newly discovered device
 }
 
 static void record_tracker(const uint8_t *mac, uint8_t type, int8_t rssi, uint32_t now_sec)
@@ -149,7 +171,7 @@ void rf_scanner_on_adv_report(const uint8_t *mac, uint8_t addr_type, uint8_t eve
     (void)addr_type;
     (void)event_type;
 
-    if (!rf_stats.scanning_active) return;
+    if (!rf_stats.scanning_active || !mac) return;
 
     rf_stats.packet_count++;
     rssi_accum += rssi;
@@ -165,10 +187,18 @@ void rf_scanner_on_adv_report(const uint8_t *mac, uint8_t addr_type, uint8_t eve
             break;
         }
     }
-    if (!found && rf_stats.unique_devices < RF_MAX_TRACKED_MACS) {
-        uint8_t idx = rf_stats.unique_devices++;
-        memcpy(mac_cache[idx].mac, mac, 6);
-        mac_cache[idx].used = 1;
+    if (!found) {
+        if (rf_stats.unique_devices < RF_MAX_TRACKED_MACS) {
+            uint8_t idx = rf_stats.unique_devices++;
+            memcpy(mac_cache[idx].mac, mac, 6);
+            mac_cache[idx].used = 1;
+        }
+        if (check_and_record_known_mac(mac)) {
+            if (last_new_dev_flash_sec == 0 || (last_scan_now_sec - last_new_dev_flash_sec) >= 10) {
+                last_new_dev_flash_sec = last_scan_now_sec;
+                new_device_pending = 1;
+            }
+        }
     }
 
     // Check for tracking beacons (AirTag / FindMy / Tile / SmartTag / Google FMD)
@@ -184,7 +214,13 @@ void rf_scanner_on_adv_report(const uint8_t *mac, uint8_t addr_type, uint8_t eve
 void rf_scanner_init(void)
 {
     memset(mac_cache, 0, sizeof(mac_cache));
+    memset(known_macs, 0, sizeof(known_macs));
+    known_mac_head = 0;
+    known_mac_count = 0;
     memset(tracker_cache, 0, sizeof(tracker_cache));
+    last_new_dev_flash_sec = 0;
+    new_device_pending = 0;
+    window_done_pending = 0;
     if (rf_stats.crowd_limit == 0) {
         rf_stats.crowd_limit = RF_DEFAULT_CROWD_LIMIT;
     }
@@ -199,6 +235,8 @@ void rf_scanner_start_window(uint32_t now_sec, uint8_t is_connected)
 {
     if (rf_stats.scanning_active) return;
 
+    ble_ensure_scan_ready();
+
     memset(mac_cache, 0, sizeof(mac_cache));
     rf_stats.unique_devices = 0;
     rf_stats.packet_count = 0;
@@ -209,7 +247,11 @@ void rf_scanner_start_window(uint32_t now_sec, uint8_t is_connected)
     scan_window_start_ms = clock_time();
     rf_stats.scanning_active = 1;
 
-    blc_ll_setScanParameter(SCAN_TYPE_PASSIVE, SCAN_INTERVAL_100MS, SCAN_INTERVAL_50MS,
+    blc_ll_setScanEnable(BLC_SCAN_DISABLE, DUP_FILTER_DISABLE);
+    blc_ll_removeScanningFromAdvState();
+    blc_ll_removeScanningFromConnSLaveRole();
+
+    blc_ll_setScanParameter(SCAN_TYPE_PASSIVE, SCAN_INTERVAL_50MS, SCAN_INTERVAL_50MS,
                             OWN_ADDRESS_PUBLIC, SCAN_FP_ALLOW_ADV_ANY);
     if (is_connected) {
         blc_ll_addScanningInConnSlaveRole();
@@ -232,10 +274,12 @@ void rf_scanner_stop_window(uint32_t now_sec)
     if (rf_stats.packet_count > 0) {
         rf_stats.avg_rssi = (int8_t)(rssi_accum / (int32_t)rf_stats.packet_count);
     } else {
-        rf_stats.avg_rssi = -95;
+        rf_stats.avg_rssi = -100;
+        rf_stats.peak_rssi = -100;
     }
     rf_stats.overcrowded = (rf_stats.last_unique_devices > rf_stats.crowd_limit) ? 1 : 0;
     refresh_tracker_summary(now_sec);
+    window_done_pending = 1;
 }
 
 void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transfer)
@@ -243,8 +287,8 @@ void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transf
     last_scan_now_sec = now_sec;
 
     if (rf_stats.scanning_active) {
-        // Run passive scan for ~900ms, or stop early if an upload/OTA starts
-        if (busy_transfer || clock_time_exceed(scan_window_start_ms, 900 * 1000)) {
+        // Run passive scan for ~850ms, or stop early if an upload/OTA starts
+        if (busy_transfer || clock_time_exceed(scan_window_start_ms, 850 * 1000)) {
             rf_scanner_stop_window(now_sec);
         }
         return;
@@ -253,9 +297,9 @@ void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transf
     // Expire old tracker alerts even between scans
     refresh_tracker_summary(now_sec);
 
-    // Defer first scan until ~10s after boot, then scan every 30s (skip during transfer/EPD refresh)
+    // Defer first scan ~5s after boot, then scan every 30s (skip during transfer/EPD refresh)
     if (last_scan_start_sec == 0) {
-        last_scan_start_sec = (now_sec >= 20) ? (now_sec - 20) : 1;
+        last_scan_start_sec = (now_sec >= 25) ? (now_sec - 25) : 1;
     }
     if (!busy_transfer && (now_sec - last_scan_start_sec) >= 30) {
         rf_scanner_start_window(now_sec, is_connected);
@@ -271,4 +315,22 @@ uint8_t rf_scanner_has_tracker_alert(uint32_t now_sec)
 {
     refresh_tracker_summary(now_sec);
     return (rf_stats.tracker_count > 0) ? 1 : 0;
+}
+
+uint8_t rf_scanner_consume_new_device(void)
+{
+    if (new_device_pending) {
+        new_device_pending = 0;
+        return 1;
+    }
+    return 0;
+}
+
+uint8_t rf_scanner_consume_window_done(void)
+{
+    if (window_done_pending) {
+        window_done_pending = 0;
+        return 1;
+    }
+    return 0;
 }

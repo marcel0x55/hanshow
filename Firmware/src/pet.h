@@ -72,6 +72,8 @@ typedef struct {
     uint32_t slide_elapsed_sec;
     uint32_t slideshow_elapsed_sec;
     uint8_t  need_display_refresh;
+    uint8_t  rf_update_pending;
+    uint8_t  force_full_refresh;
     uint8_t  just_ate;
     uint8_t  just_petted;
     uint8_t  just_nfc_tapped;

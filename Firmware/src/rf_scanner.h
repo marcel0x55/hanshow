@@ -4,6 +4,7 @@
 #include "tl_common.h"
 
 #define RF_MAX_TRACKED_MACS     24
+#define RF_KNOWN_HISTORY_SIZE   48
 #define RF_MAX_TRACKER_DEVICES  6
 #define RF_DEFAULT_CROWD_LIMIT  12
 #define RF_TRACKER_TTL_SEC      180
@@ -42,3 +43,5 @@ void rf_scanner_on_adv_report(const uint8_t *mac, uint8_t addr_type, uint8_t eve
 
 const rf_scan_stats_t *rf_scanner_get_stats(void);
 uint8_t rf_scanner_has_tracker_alert(uint32_t now_sec);
+uint8_t rf_scanner_consume_new_device(void);
+uint8_t rf_scanner_consume_window_done(void);

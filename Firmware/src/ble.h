@@ -4,6 +4,8 @@
 #include <stdint.h>
 
 void init_ble(void);
+void ble_init_deepRetn(void);
+void ble_ensure_scan_ready(void);
 void set_adv_data(int16_t temp, uint8_t battery_level, uint16_t battery_mv);
 void set_air_tag_adv_data(void);
 bool ble_get_connected(void);

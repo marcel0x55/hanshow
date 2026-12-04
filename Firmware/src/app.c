@@ -49,6 +49,8 @@ _attribute_ram_code_ void user_init_deepRetn(void)
     blc_ll_initBasicMCU();
     rf_set_power_level_index(RF_POWER_P3p01dBm);
     blc_ll_recoverDeepRetention();
+    nfc_restore_gpio();
+    ble_init_deepRetn();
 }
 
 _attribute_ram_code_ void main_loop(void)
@@ -70,6 +72,19 @@ _attribute_ram_code_ void main_loop(void)
 
     nfc_poll_irq(now_sec);
     rf_scanner_tick(now_sec, ble_get_connected() ? 1 : 0, (transfer_busy || epd_busy) ? 1 : 0);
+
+    if (rf_scanner_consume_new_device())
+    {
+        if (pet_state.led_mode > 0)
+        {
+            led_blink_pulse(LED_COLOR_BLUE, 1000);
+        }
+    }
+
+    if (rf_scanner_consume_window_done())
+    {
+        pet_runtime.rf_update_pending = 1;
+    }
 
     uint8_t flag = 0;
     if (time_reached_period(Timer_CH_1, 30))
@@ -132,7 +147,7 @@ _attribute_ram_code_ void main_loop(void)
     {
         bls_pm_setSuspendMask(SUSPEND_ADV | SUSPEND_CONN);
     }
-    else if (rf_scanner_get_stats()->scanning_active)
+    else if (rf_scanner_get_stats()->scanning_active || nfc_is_debouncing())
     {
         bls_pm_setSuspendMask(SUSPEND_DISABLE);
     }

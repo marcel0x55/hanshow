@@ -51,7 +51,7 @@ void pet_reset(void)
     pet_state.total_rf_meals = 0;
     pet_state.nfc_taps = 0;
     pet_state.tracker_alerts_total = 0;
-    pet_state.refresh_interval_min = 5;
+    pet_state.refresh_interval_min = 30;
     pet_state.led_mode = 1;
     pet_state.crowd_limit = RF_DEFAULT_CROWD_LIMIT;
     pet_state.crc = xor_crc((const uint8_t *)&pet_state, sizeof(pet_state_t) - 1);
@@ -75,6 +75,9 @@ void pet_init(void)
         pet_reset();
         pet_save_to_flash();
     }
+    if (pet_state.refresh_interval_min < 10) {
+        pet_state.refresh_interval_min = 30;
+    }
 
     rf_scanner_set_crowd_limit(pet_state.crowd_limit);
 
@@ -92,6 +95,7 @@ void pet_init(void)
     pet_runtime.last_batt_mv = 3000;
     pet_runtime.last_batt_pct = 90;
     pet_runtime.need_display_refresh = 1;
+    pet_runtime.force_full_refresh = 1;
     prev_mood = pet_state.mood;
 }
 
@@ -318,8 +322,8 @@ void pet_set_led_mode(uint8_t mode)
 
 void pet_set_refresh_interval(uint8_t minutes)
 {
-    if (minutes < 1) minutes = 1;
-    if (minutes > 60) minutes = 60;
+    if (minutes < 5) minutes = 5;
+    if (minutes > 120) minutes = 120;
     pet_state.refresh_interval_min = minutes;
 }
 
@@ -328,12 +332,12 @@ void pet_enter_tamagotchi_mode(void)
     pet_runtime.display_mode = DISPLAY_MODE_TAMAGOTCHI;
     pet_runtime.photo_elapsed_sec = 0;
     pet_runtime.need_display_refresh = 1;
+    pet_runtime.force_full_refresh = 1;
 }
 
 void pet_enter_classic_clock_mode(void)
 {
-    pet_runtime.display_mode = DISPLAY_MODE_CLASSIC_CLOCK;
-    pet_runtime.need_display_refresh = 1;
+    pet_enter_tamagotchi_mode();
 }
 
 void pet_enter_photo_mode(uint32_t duration_sec)
@@ -377,6 +381,7 @@ void pet_stop_to_tamagotchi(void)
     pet_runtime.slide_elapsed_sec = 0;
     pet_runtime.slideshow_elapsed_sec = 0;
     pet_runtime.need_display_refresh = 1;
+    pet_runtime.force_full_refresh = 1;
 }
 
 void pet_erase_photo_slot(uint8_t slot)
