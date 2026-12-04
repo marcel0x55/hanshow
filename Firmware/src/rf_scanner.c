@@ -42,6 +42,7 @@ static RAM uint32_t scan_window_start_ms = 0;
 static RAM uint32_t last_scan_start_sec = 0;
 static RAM uint32_t last_scan_now_sec = 0;
 static RAM uint32_t last_new_dev_flash_sec = 0;
+static RAM uint8_t has_flashed_new_dev = 0;
 static RAM uint8_t new_device_pending = 0;
 static RAM uint8_t window_done_pending = 0;
 
@@ -194,7 +195,10 @@ void rf_scanner_on_adv_report(const uint8_t *mac, uint8_t addr_type, uint8_t eve
             mac_cache[idx].used = 1;
         }
         if (check_and_record_known_mac(mac)) {
-            if (last_new_dev_flash_sec == 0 || (last_scan_now_sec - last_new_dev_flash_sec) >= 10) {
+            if (!has_flashed_new_dev ||
+                last_scan_now_sec < last_new_dev_flash_sec ||
+                (last_scan_now_sec - last_new_dev_flash_sec) >= 10) {
+                has_flashed_new_dev = 1;
                 last_new_dev_flash_sec = last_scan_now_sec;
                 new_device_pending = 1;
             }
@@ -219,6 +223,7 @@ void rf_scanner_init(void)
     known_mac_count = 0;
     memset(tracker_cache, 0, sizeof(tracker_cache));
     last_new_dev_flash_sec = 0;
+    has_flashed_new_dev = 0;
     new_device_pending = 0;
     window_done_pending = 0;
     if (rf_stats.crowd_limit == 0) {
@@ -261,7 +266,7 @@ void rf_scanner_start_window(uint32_t now_sec, uint8_t is_connected)
     blc_ll_setScanEnable(BLC_SCAN_ENABLE, DUP_FILTER_DISABLE);
 }
 
-void rf_scanner_stop_window(uint32_t now_sec)
+static void finish_scan_window(uint32_t now_sec, uint8_t aborted)
 {
     if (!rf_stats.scanning_active) return;
 
@@ -270,6 +275,12 @@ void rf_scanner_stop_window(uint32_t now_sec)
     blc_ll_removeScanningFromConnSLaveRole();
 
     rf_stats.scanning_active = 0;
+
+    // If aborted early (e.g. BLE transfer or connect) before any ADV cycle completed, keep previous valid reading
+    if (aborted && rf_stats.packet_count == 0) {
+        return;
+    }
+
     rf_stats.last_unique_devices = rf_stats.unique_devices;
     if (rf_stats.packet_count > 0) {
         rf_stats.avg_rssi = (int8_t)(rssi_accum / (int32_t)rf_stats.packet_count);
@@ -282,14 +293,21 @@ void rf_scanner_stop_window(uint32_t now_sec)
     window_done_pending = 1;
 }
 
+void rf_scanner_stop_window(uint32_t now_sec)
+{
+    finish_scan_window(now_sec, 1);
+}
+
 void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transfer)
 {
     last_scan_now_sec = now_sec;
 
     if (rf_stats.scanning_active) {
-        // Run passive scan for ~850ms, or stop early if an upload/OTA starts
-        if (busy_transfer || clock_time_exceed(scan_window_start_ms, 850 * 1000)) {
-            rf_scanner_stop_window(now_sec);
+        // ADVERTISING_INTERVAL=1600 (~1000-1041ms). Run 1650ms so at least 1 ADV event + >=600ms multi-channel RX finishes.
+        if (busy_transfer) {
+            finish_scan_window(now_sec, 1);
+        } else if (clock_time_exceed(scan_window_start_ms, 1650 * 1000)) {
+            finish_scan_window(now_sec, 0);
         }
         return;
     }
@@ -298,7 +316,7 @@ void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transf
     refresh_tracker_summary(now_sec);
 
     // Defer first scan ~5s after boot, then scan every 30s (skip during transfer/EPD refresh)
-    if (last_scan_start_sec == 0) {
+    if (last_scan_start_sec == 0 || now_sec < last_scan_start_sec) {
         last_scan_start_sec = (now_sec >= 25) ? (now_sec - 25) : 1;
     }
     if (!busy_transfer && (now_sec - last_scan_start_sec) >= 30) {

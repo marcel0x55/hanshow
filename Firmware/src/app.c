@@ -77,7 +77,7 @@ _attribute_ram_code_ void main_loop(void)
     {
         if (pet_state.led_mode > 0)
         {
-            led_blink_pulse(LED_COLOR_BLUE, 1000);
+            led_blink_pulse(LED_COLOR_BLUE, 8000);
         }
     }
 

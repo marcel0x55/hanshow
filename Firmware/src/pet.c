@@ -78,6 +78,10 @@ void pet_init(void)
     if (pet_state.refresh_interval_min < 10) {
         pet_state.refresh_interval_min = 30;
     }
+    if (pet_state.crowd_limit == 12 || pet_state.crowd_limit < 3) {
+        pet_state.crowd_limit = RF_DEFAULT_CROWD_LIMIT;
+        pet_save_to_flash();
+    }
 
     rf_scanner_set_crowd_limit(pet_state.crowd_limit);
 

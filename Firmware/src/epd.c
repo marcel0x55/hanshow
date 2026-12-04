@@ -329,9 +329,225 @@ static void draw_tiny_sparkle(OBDISP *pOBD, int x, int y)
 
 static void draw_tiny_z(OBDISP *pOBD, int x, int y)
 {
-    obdDrawLine(pOBD, x, y, x + 3, y, 1, 0);
-    obdDrawLine(pOBD, x + 3, y, x, y + 3, 1, 0);
-    obdDrawLine(pOBD, x, y + 3, x + 3, y + 3, 1, 0);
+    obdDrawLine(pOBD, x, y, x + 4, y, 1, 0);
+    obdDrawLine(pOBD, x + 4, y, x, y + 4, 1, 0);
+    obdDrawLine(pOBD, x, y + 4, x + 4, y + 4, 1, 0);
+}
+
+static void draw_music_note(OBDISP *pOBD, int x, int y)
+{
+    obdRectangle(pOBD, x, y + 4, x + 2, y + 6, 1, 1);
+    obdDrawLine(pOBD, x + 2, y, x + 2, y + 5, 1, 0);
+    obdDrawLine(pOBD, x + 2, y, x + 5, y + 1, 1, 0);
+    obdDrawLine(pOBD, x + 2, y + 1, x + 5, y + 2, 1, 0);
+}
+
+static void draw_snowflake(OBDISP *pOBD, int cx, int cy)
+{
+    obdDrawLine(pOBD, cx - 3, cy, cx + 3, cy, 1, 0);
+    obdDrawLine(pOBD, cx, cy - 3, cx, cy + 3, 1, 0);
+    obdDrawLine(pOBD, cx - 2, cy - 2, cx + 2, cy + 2, 1, 0);
+    obdDrawLine(pOBD, cx - 2, cy + 2, cx + 2, cy - 2, 1, 0);
+    obdSetPixel(pOBD, cx, cy, 0, 0);
+}
+
+static void draw_sun_prop(OBDISP *pOBD, int cx, int cy, uint8_t frame)
+{
+    // 5x5 rounded sun core
+    obdRectangle(pOBD, cx - 2, cy - 1, cx + 2, cy + 1, 1, 1);
+    obdDrawLine(pOBD, cx - 1, cy - 2, cx + 1, cy - 2, 1, 0);
+    obdDrawLine(pOBD, cx - 1, cy + 2, cx + 1, cy + 2, 1, 0);
+    if ((frame & 1) == 0)
+    {
+        // Cardinal rays
+        obdDrawLine(pOBD, cx, cy - 5, cx, cy - 4, 1, 0);
+        obdDrawLine(pOBD, cx, cy + 4, cx, cy + 5, 1, 0);
+        obdDrawLine(pOBD, cx - 5, cy, cx - 4, cy, 1, 0);
+        obdDrawLine(pOBD, cx + 4, cy, cx + 5, cy, 1, 0);
+    }
+    else
+    {
+        // Diagonal rays
+        obdDrawLine(pOBD, cx - 4, cy - 4, cx - 3, cy - 3, 1, 0);
+        obdDrawLine(pOBD, cx + 3, cy - 3, cx + 4, cy - 4, 1, 0);
+        obdDrawLine(pOBD, cx - 4, cy + 4, cx - 3, cy + 3, 1, 0);
+        obdDrawLine(pOBD, cx + 3, cy + 3, cx + 4, cy + 4, 1, 0);
+    }
+}
+
+static void draw_cloud_prop(OBDISP *pOBD, int x, int y)
+{
+    obdDrawLine(pOBD, x + 2, y + 5, x + 13, y + 5, 1, 0);
+    obdDrawLine(pOBD, x + 1, y + 4, x + 14, y + 4, 1, 0);
+    obdRectangle(pOBD, x + 2, y + 2, x + 6, y + 4, 1, 1);
+    obdRectangle(pOBD, x + 5, y, x + 10, y + 4, 1, 1);
+    obdRectangle(pOBD, x + 10, y + 2, x + 13, y + 4, 1, 1);
+    //Hollow interior for crisp e-ink silhouette
+    obdDrawLine(pOBD, x + 3, y + 4, x + 12, y + 4, 0, 0);
+    obdDrawLine(pOBD, x + 6, y + 2, x + 9, y + 2, 0, 0);
+    obdDrawLine(pOBD, x + 6, y + 3, x + 10, y + 3, 0, 0);
+}
+
+static void draw_moon_prop(OBDISP *pOBD, int cx, int cy, uint8_t frame)
+{
+    // Crescent moon
+    obdRectangle(pOBD, cx - 3, cy - 3, cx + 2, cy + 3, 1, 1);
+    obdSetPixel(pOBD, cx - 3, cy - 3, 0, 0);
+    obdSetPixel(pOBD, cx - 3, cy + 3, 0, 0);
+    obdSetPixel(pOBD, cx + 2, cy - 3, 0, 0);
+    obdSetPixel(pOBD, cx + 2, cy + 3, 0, 0);
+    // Carve inner shadow on upper-right to form crisp crescent
+    obdRectangle(pOBD, cx - 1, cy - 3, cx + 3, cy + 1, 0, 1);
+    obdSetPixel(pOBD, cx - 1, cy - 3, 1, 0);
+    obdSetPixel(pOBD, cx - 1, cy + 2, 1, 0);
+
+    // Twinkling stars below moon
+    if (frame & 1)
+    {
+        draw_tiny_sparkle(pOBD, cx + 2, cy + 12);
+        obdSetPixel(pOBD, cx - 4, cy + 18, 1, 0);
+    }
+    else
+    {
+        draw_tiny_sparkle(pOBD, cx - 3, cy + 16);
+        obdSetPixel(pOBD, cx + 3, cy + 10, 1, 0);
+    }
+}
+
+static void draw_scene_and_weather_props(OBDISP *pOBD, uint8_t hour, int temp_c, uint8_t mood, uint8_t frame)
+{
+    uint8_t is_night = (hour >= 21 || hour < 6) ? 1 : 0;
+
+    // 1. Left Sky Column (x = 4..18, y = 29..58)
+    if (is_night)
+    {
+        draw_moon_prop(pOBD, 10, 35, frame);
+    }
+    else
+    {
+        draw_sun_prop(pOBD, 11, 36, frame);
+    }
+
+    // 2. Top-Mid Sky Slot (x = 46..75, y = 14..26 - strictly clear of stage label & RED heart)
+    if (mood == PET_MOOD_EATING)
+    {
+        int rf_y = (frame & 1) ? 14 : 17;
+        obdDrawSprite(pOBD, (uint8_t *)icon_rf_10x8, 10, 8, 2, 56, rf_y, 1);
+        if (frame & 1)
+        {
+            draw_tiny_sparkle(pOBD, 48, 21);
+            draw_tiny_sparkle(pOBD, 71, 17);
+        }
+        else
+        {
+            obdDrawLine(pOBD, 49, 17, 49, 20, 1, 0);
+            obdDrawLine(pOBD, 70, 18, 70, 21, 1, 0);
+        }
+    }
+    else if (mood == PET_MOOD_SLEEPING)
+    {
+        if (frame & 1)
+        {
+            obdDrawSprite(pOBD, (uint8_t *)icon_zzz_8x10, 8, 10, 1, 63, 13, 1);
+            draw_tiny_z(pOBD, 50, 20);
+        }
+        else
+        {
+            obdDrawSprite(pOBD, (uint8_t *)icon_zzz_8x10, 8, 10, 1, 55, 16, 1);
+            draw_tiny_z(pOBD, 68, 15);
+        }
+    }
+    else if (is_night)
+    {
+        if (frame & 1)
+        {
+            draw_tiny_sparkle(pOBD, 50, 18);
+            draw_tiny_sparkle(pOBD, 68, 16);
+        }
+        else
+        {
+            draw_tiny_sparkle(pOBD, 58, 15);
+            obdSetPixel(pOBD, 48, 21, 1, 0);
+            obdSetPixel(pOBD, 70, 20, 1, 0);
+        }
+    }
+    else
+    {
+        int cloud_x = (frame & 1) ? 47 : 54;
+        draw_cloud_prop(pOBD, cloud_x, 15);
+    }
+
+    // 3. Right Temperature / Weather Props (x = 78..95, y = 31..84, safely below RED heart at y=16..23)
+    if (temp_c < 15)
+    {
+        // Chilly: falling snowflakes + shiver marks
+        if (frame & 1)
+        {
+            draw_snowflake(pOBD, 85, 38);
+            draw_snowflake(pOBD, 81, 62);
+            obdDrawLine(pOBD, 11, 60, 13, 62, 1, 0);
+            obdDrawLine(pOBD, 13, 62, 11, 64, 1, 0);
+        }
+        else
+        {
+            draw_snowflake(pOBD, 82, 33);
+            draw_snowflake(pOBD, 89, 54);
+            obdDrawLine(pOBD, 13, 60, 15, 62, 1, 0);
+            obdDrawLine(pOBD, 15, 62, 13, 64, 1, 0);
+        }
+    }
+    else if (temp_c > 30)
+    {
+        // Warm/Hot: rising heat waves + spinning desk fan on ground y=85
+        int woff = (frame & 1) ? 1 : 0;
+        obdDrawLine(pOBD, 82 + woff, 34, 84 - woff, 37, 1, 0);
+        obdDrawLine(pOBD, 84 - woff, 37, 82 + woff, 40, 1, 0);
+        obdDrawLine(pOBD, 89 - woff, 36, 91 + woff, 39, 1, 0);
+        obdDrawLine(pOBD, 91 + woff, 39, 89 - woff, 42, 1, 0);
+
+        // Mini desk fan
+        int fx = 86, fy = 71;
+        obdDrawLine(pOBD, fx, fy + 4, fx, 83, 1, 0);
+        obdDrawLine(pOBD, fx - 3, 84, fx + 3, 84, 1, 0);
+        obdRectangle(pOBD, fx - 1, fy - 1, fx + 1, fy + 1, 1, 1);
+        if (frame & 1)
+        {
+            obdDrawLine(pOBD, fx - 5, fy, fx + 5, fy, 1, 0);
+            obdDrawLine(pOBD, fx, fy - 5, fx, fy + 5, 1, 0);
+        }
+        else
+        {
+            obdDrawLine(pOBD, fx - 4, fy - 4, fx + 4, fy + 4, 1, 0);
+            obdDrawLine(pOBD, fx - 4, fy + 4, fx + 4, fy - 4, 1, 0);
+        }
+    }
+    else
+    {
+        // Cozy: cheerful sparkle/music note + steaming warm mug on ground y=85
+        if (mood == PET_MOOD_HAPPY || mood == PET_MOOD_EATING)
+        {
+            if (frame & 1)
+            {
+                draw_music_note(pOBD, 83, 35);
+            }
+            else
+            {
+                draw_tiny_sparkle(pOBD, 86, 39);
+            }
+        }
+        // Mug sitting cleanly on floor y=85
+        obdRectangle(pOBD, 81, 75, 89, 83, 1, 1);
+        obdDrawLine(pOBD, 82, 75, 88, 75, 0, 0); // Rim highlight
+        obdDrawLine(pOBD, 90, 77, 92, 77, 1, 0); // Handle top
+        obdDrawLine(pOBD, 92, 77, 92, 81, 1, 0); // Handle outer
+        obdDrawLine(pOBD, 90, 81, 92, 81, 1, 0); // Handle bottom
+        // Rising animated steam wisps
+        int sx = (frame & 1) ? 1 : 0;
+        obdDrawLine(pOBD, 83 + sx, 67, 83 + sx, 69, 1, 0);
+        obdDrawLine(pOBD, 84 - sx, 70, 84 - sx, 72, 1, 0);
+        obdDrawLine(pOBD, 87 - sx, 65, 87 - sx, 67, 1, 0);
+        obdDrawLine(pOBD, 86 + sx, 68, 86 + sx, 71, 1, 0);
+    }
 }
 
 void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t temperature, uint8_t full_or_partial)
@@ -353,6 +569,10 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
     }
 
     uint8_t pose = select_cat_pose();
+    // Keep RED sprite identical across sitting poses (HAPPY/EATING/SAD/STRESSED/ALERT) so partial updates don't churn RED
+    uint8_t red_pose = (pose == CAT_POSE_SLEEPING) ? CAT_POSE_SLEEPING
+                     : (pose == CAT_POSE_CYBER)    ? CAT_POSE_CYBER
+                                                   : CAT_POSE_HAPPY;
     uint8_t frame = anim_frame;
     const int cat_x = 21;
     const int cat_y = 30;
@@ -389,72 +609,47 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
     obdDrawLine(&obd, 0, 11, 249, 11, 1, 0);
     obdDrawLine(&obd, 99, 11, 99, 121, 1, 0);
 
-    // Left panel: Stage label + Animated Ambient Icons + Cat Sprite + Ground + Caption
+    // Left panel: Stage label + Day/Night & Weather Props + Animated Cat Sprite + Ground + Caption
     obdWriteString(&obd, 0, 4, 2, (char *)stage_str, FONT_6x8, 0, 0);
-
-    if (pet_state.mood == PET_MOOD_EATING)
-    {
-        obdDrawSprite(&obd, (uint8_t *)icon_rf_10x8, 10, 8, 2, 82, (frame & 1) ? 14 : 17, 1);
-        if (frame & 1)
-        {
-            draw_tiny_sparkle(&obd, 11, 44);
-        }
-    }
-    else if (pet_state.mood == PET_MOOD_SLEEPING)
-    {
-        if (frame & 1)
-        {
-            obdDrawSprite(&obd, (uint8_t *)icon_zzz_8x10, 8, 10, 1, 79, 13, 1);
-            draw_tiny_z(&obd, 11, 42);
-        }
-        else
-        {
-            obdDrawSprite(&obd, (uint8_t *)icon_zzz_8x10, 8, 10, 1, 84, 15, 1);
-        }
-    }
-    else if (pet_state.mood == PET_MOOD_HAPPY)
-    {
-        // Keep clear of the RED heart at (84, 16) and cat sprite/scarf
-        if (frame & 1)
-        {
-            draw_tiny_sparkle(&obd, 82, 36);
-            obdSetPixel(&obd, 12, 48, 1, 0);
-        }
-        else
-        {
-            draw_tiny_sparkle(&obd, 12, 36);
-            obdSetPixel(&obd, 82, 44, 1, 0);
-        }
-    }
+    draw_scene_and_weather_props(&obd, (uint8_t)_time.tm_hour, disp_temp, pet_state.mood, frame);
 
     obdDrawSprite(&obd, (uint8_t *)cat_bw_sprites[pose], CAT_SPRITE_W, CAT_SPRITE_H, CAT_SPRITE_PITCH, cat_x, cat_y, 1);
-    obdDrawSprite(&obd, (uint8_t *)cat_red_sprites[pose], CAT_SPRITE_W, CAT_SPRITE_H, CAT_SPRITE_PITCH, cat_x, cat_y, 0);
+    obdDrawSprite(&obd, (uint8_t *)cat_red_sprites[red_pose], CAT_SPRITE_W, CAT_SPRITE_H, CAT_SPRITE_PITCH, cat_x, cat_y, 0);
 
-    // Dynamic eye blink on frame 1 of 4
-    if ((pose == CAT_POSE_HAPPY || pose == CAT_POSE_CYBER) && ((frame & 3) == 1))
+    // Dynamic eye blink / wink across frames for visible liveliness on 30s partial updates
+    if (pose == CAT_POSE_HAPPY || pose == CAT_POSE_CYBER || pose == CAT_POSE_EATING)
     {
-        obdRectangle(&obd, cat_x + 16, cat_y + 13, cat_x + 20, cat_y + 18, 1, 1);
-        obdRectangle(&obd, cat_x + 30, cat_y + 13, cat_x + 34, cat_y + 18, 1, 1);
-        obdSetPixel(&obd, cat_x + 16, cat_y + 17, 0, 0);
-        obdSetPixel(&obd, cat_x + 17, cat_y + 16, 0, 0);
-        obdSetPixel(&obd, cat_x + 18, cat_y + 15, 0, 0);
-        obdSetPixel(&obd, cat_x + 19, cat_y + 16, 0, 0);
-        obdSetPixel(&obd, cat_x + 20, cat_y + 17, 0, 0);
-        obdSetPixel(&obd, cat_x + 30, cat_y + 17, 0, 0);
-        obdSetPixel(&obd, cat_x + 31, cat_y + 16, 0, 0);
-        obdSetPixel(&obd, cat_x + 32, cat_y + 15, 0, 0);
-        obdSetPixel(&obd, cat_x + 33, cat_y + 16, 0, 0);
-        obdSetPixel(&obd, cat_x + 34, cat_y + 17, 0, 0);
+        uint8_t sub = frame & 3;
+        if (sub == 1 || sub == 3)
+        {
+            // Left eye happy closed arc ^
+            obdRectangle(&obd, cat_x + 16, cat_y + 13, cat_x + 20, cat_y + 18, 1, 1);
+            obdSetPixel(&obd, cat_x + 16, cat_y + 17, 0, 0);
+            obdSetPixel(&obd, cat_x + 17, cat_y + 16, 0, 0);
+            obdSetPixel(&obd, cat_x + 18, cat_y + 15, 0, 0);
+            obdSetPixel(&obd, cat_x + 19, cat_y + 16, 0, 0);
+            obdSetPixel(&obd, cat_x + 20, cat_y + 17, 0, 0);
+            if (sub == 1)
+            {
+                // Both eyes closed ^ ^
+                obdRectangle(&obd, cat_x + 30, cat_y + 13, cat_x + 34, cat_y + 18, 1, 1);
+                obdSetPixel(&obd, cat_x + 30, cat_y + 17, 0, 0);
+                obdSetPixel(&obd, cat_x + 31, cat_y + 16, 0, 0);
+                obdSetPixel(&obd, cat_x + 32, cat_y + 15, 0, 0);
+                obdSetPixel(&obd, cat_x + 33, cat_y + 16, 0, 0);
+                obdSetPixel(&obd, cat_x + 34, cat_y + 17, 0, 0);
+            }
+        }
     }
 
-    // Dynamic tail wag on frame 2 of 4 (strictly outside RED scarf area)
-    if ((pose == CAT_POSE_HAPPY || pose == CAT_POSE_EATING || pose == CAT_POSE_CYBER) && ((frame & 3) == 2))
+    // Dynamic tail wag every alternate frame (strictly outside RED scarf area & weather column)
+    if ((pose == CAT_POSE_HAPPY || pose == CAT_POSE_EATING || pose == CAT_POSE_CYBER || pose == CAT_POSE_SAD) && (frame & 1))
     {
         obdRectangle(&obd, cat_x + 42, cat_y + 26, cat_x + 47, cat_y + 39, 0, 1);
-        obdDrawLine(&obd, cat_x + 43, cat_y + 39, cat_x + 48, cat_y + 27, 1, 0);
-        obdDrawLine(&obd, cat_x + 44, cat_y + 39, cat_x + 49, cat_y + 27, 1, 0);
-        obdDrawLine(&obd, cat_x + 45, cat_y + 39, cat_x + 50, cat_y + 28, 1, 0);
-        obdRectangle(&obd, cat_x + 48, cat_y + 26, cat_x + 50, cat_y + 27, 1, 1);
+        obdDrawLine(&obd, cat_x + 43, cat_y + 39, cat_x + 49, cat_y + 26, 1, 0);
+        obdDrawLine(&obd, cat_x + 44, cat_y + 39, cat_x + 50, cat_y + 26, 1, 0);
+        obdDrawLine(&obd, cat_x + 45, cat_y + 39, cat_x + 51, cat_y + 27, 1, 0);
+        obdRectangle(&obd, cat_x + 48, cat_y + 25, cat_x + 51, cat_y + 27, 1, 1);
     }
 
     obdDrawLine(&obd, 6, 85, 92, 85, 1, 0);
@@ -523,10 +718,10 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
     obdFill(&obd, 0, 0);
 
     // Red Scarf & cyber collar accents
-    obdDrawSprite(&obd, (uint8_t *)cat_red_sprites[pose], CAT_SPRITE_W, CAT_SPRITE_H, CAT_SPRITE_PITCH, cat_x, cat_y, 1);
+    obdDrawSprite(&obd, (uint8_t *)cat_red_sprites[red_pose], CAT_SPRITE_W, CAT_SPRITE_H, CAT_SPRITE_PITCH, cat_x, cat_y, 1);
 
-    // Mood status icons in RED
-    if (pet_state.mood == PET_MOOD_HAPPY)
+    // Mood status icons in RED (consistent across HAPPY and EATING so RF feeding stays partial!)
+    if (pet_state.mood == PET_MOOD_HAPPY || pet_state.mood == PET_MOOD_EATING)
     {
         obdDrawSprite(&obd, (uint8_t *)icon_heart_8x8, 8, 8, 1, 84, 16, 1);
     }
@@ -566,7 +761,7 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
 
     FixBufferRed(epd_temp, epd_red_buffer, epd_width, epd_height);
 
-    // Automatically promote partial -> full if first draw or any RED pixel changed
+    // Promote partial -> full ONLY on first draw, explicit full refresh, or actual RED pixel change
     uint32_t red_hash = fnv1a_32(epd_red_buffer, epd_buffer_size);
     uint8_t use_full = (full_or_partial || !has_drawn_once || (red_hash != last_red_hash)) ? 1 : 0;
 
@@ -626,6 +821,11 @@ void epd_update(struct date_time _time, uint16_t battery_mv, int16_t temperature
     case DISPLAY_MODE_TAMAGOTCHI:
     default:
     {
+        const rf_scan_stats_t *rf = rf_scanner_get_stats();
+        // Wait for active BLE scan window (~1.65s) to finish before starting an EPD refresh so scans aren't aborted early
+        if (rf->scanning_active)
+            break;
+
         uint32_t now_sec = get_unix_time();
         if (now_sec < last_full_refresh_sec)
             last_full_refresh_sec = now_sec;
@@ -641,7 +841,6 @@ void epd_update(struct date_time _time, uint16_t battery_mv, int16_t temperature
                            epd_wait_update ||
                            (now_sec - last_full_refresh_sec) >= full_interval_sec) ? 1 : 0;
 
-        const rf_scan_stats_t *rf = rf_scanner_get_stats();
         uint8_t rf_changed = (rf->last_unique_devices != last_rf_devs_drawn) ? 1 : 0;
         uint8_t activity = (pet_runtime.need_display_refresh ||
                             rf->last_unique_devices > 0 ||
@@ -651,8 +850,7 @@ void epd_update(struct date_time _time, uint16_t battery_mv, int16_t temperature
                             pet_state.mood != PET_MOOD_SLEEPING) ? 1 : 0;
 
         uint8_t minute_changed = ((uint8_t)_time.tm_min != last_drawn_min) ? 1 : 0;
-        uint8_t partial_due = (((now_sec - last_partial_refresh_sec) >= 30u && activity) ||
-                               (rf_changed && (now_sec - last_partial_refresh_sec) >= 8u)) ? 1 : 0;
+        uint8_t partial_due = (((now_sec - last_partial_refresh_sec) >= 30u && activity)) ? 1 : 0;
 
         if (do_full || pet_runtime.need_display_refresh || partial_due || minute_changed)
         {
