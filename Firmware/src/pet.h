@@ -52,6 +52,9 @@ typedef struct {
     uint8_t  refresh_interval_min;
     uint8_t  led_mode;      // 0 = off, 1 = 30s blink, 2 = 10s blink
     uint8_t  crowd_limit;
+    uint16_t playdates_total;
+    uint8_t  trusted_count;
+    uint8_t  trusted_macs[RF_MAX_TRUSTED_TRACKERS][6];
     uint8_t  crc;
 } pet_state_t;
 
@@ -77,6 +80,7 @@ typedef struct {
     uint8_t  just_ate;
     uint8_t  just_petted;
     uint8_t  just_nfc_tapped;
+    uint8_t  just_playdated;
     int8_t   last_temp_c;
     uint16_t last_batt_mv;
     uint8_t  last_batt_pct;
@@ -92,6 +96,9 @@ void pet_tick_30s(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint16_t batt_m
 void pet_action_pet(void);
 void pet_action_treat(void);
 void pet_action_nfc_tap(void);
+void pet_action_playdate(void);
+void pet_action_trust_tracker(const uint8_t *mac);
+void pet_action_clear_trusted(void);
 void pet_set_name(const char *name, uint8_t len);
 void pet_set_led_mode(uint8_t mode);
 void pet_set_refresh_interval(uint8_t minutes);
@@ -109,9 +116,11 @@ void pet_erase_photo_slot(uint8_t slot);
 
 uint8_t pet_get_status_led_color(uint32_t now_sec, uint8_t ble_connected);
 const char *pet_get_mood_caption(void);
+const char *pet_get_env_label(uint8_t env_profile);
 uint8_t pet_pack_telemetry(uint8_t *out20, uint32_t now_sec);
 uint8_t pet_pack_extended_telemetry(uint8_t *out20, uint32_t now_sec);
 uint8_t pet_pack_name_telemetry(uint8_t *out20);
+uint8_t pet_pack_radar_telemetry(uint8_t *out20);
 
 extern pet_state_t pet_state;
 extern pet_runtime_t pet_runtime;

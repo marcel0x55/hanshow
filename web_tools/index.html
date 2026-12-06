@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>E-Ink Cat Studio — Hanshow Stellar BLE Companion</title>
+  <title>E-Ink Cat Studio — Companion &amp; Photo Uploader</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -13,122 +13,139 @@
     :root {
       --bg: #f5f4ef;
       --surface: #ffffff;
-      --surface-alt: #efede6;
-      --border: #ddd9ce;
-      --border-strong: #c8c2b3;
-      --ink: #161614;
-      --ink-muted: #5e5b52;
-      --accent-blue: #2563eb;
+      --surface-alt: #eeece4;
+      --border: #ddd9cc;
+      --border-strong: #c5bfb0;
+      --ink: #171715;
+      --ink-muted: #5e5a50;
+      --accent-blue: #1d4ed8;
       --accent-blue-soft: #eff6ff;
       --accent-red: #dc2626;
       --accent-red-soft: #fef2f2;
       --accent-green: #059669;
-      --accent-green-soft: #ecfdf5;
       --accent-amber: #d97706;
       --accent-amber-soft: #fffbeb;
       --radius: 12px;
       --radius-sm: 8px;
-      --shadow: 0 1px 2px rgba(22, 22, 20, 0.05), 0 4px 14px rgba(22, 22, 20, 0.04);
+      --shadow: 0 1px 2px rgba(23, 23, 21, 0.05), 0 4px 14px rgba(23, 23, 21, 0.04);
       --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
 
     body {
       font-family: var(--font-sans);
       background: var(--bg);
       color: var(--ink);
-      line-height: 1.5;
+      line-height: 1.55;
       min-height: 100vh;
+      font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
     }
 
     a { color: var(--accent-blue); text-decoration: none; }
     a:hover { text-decoration: underline; }
 
-    /* Top Header */
+    /* Top Header — clean 3-zone bar, single level */
     .topbar {
       position: sticky;
       top: 0;
       z-index: 40;
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(10px);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
       border-bottom: 1px solid var(--border);
     }
 
     .topbar-inner {
-      max-width: 1320px;
+      max-width: 1280px;
       margin: 0 auto;
-      padding: 12px 16px;
+      padding: 10px 16px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 16px;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+      min-width: 0;
     }
 
-    .brand-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
       background: var(--ink);
-      color: #fff;
+      color: #ffffff;
       display: grid;
       place-items: center;
       flex-shrink: 0;
       position: relative;
-      overflow: hidden;
     }
 
-    .brand-icon::after {
+    .brand-mark::after {
       content: "";
       position: absolute;
       bottom: 4px;
       right: 4px;
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 2px;
       background: var(--accent-red);
     }
 
     .brand-title {
-      font-size: 1.05rem;
+      font-size: 1rem;
       font-weight: 800;
       letter-spacing: -0.02em;
-      line-height: 1.2;
+      line-height: 1.15;
     }
 
     .brand-sub {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--ink-muted);
-      font-family: var(--font-mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .topbar-actions {
+    .top-nav {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 18px;
+      font-size: 0.86rem;
+      font-weight: 600;
     }
 
-    .conn-pill {
+    .top-nav a {
+      color: var(--ink-muted);
+      padding: 6px 2px;
+      transition: color 0.14s ease;
+    }
+
+    .top-nav a:hover {
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .top-cta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .conn-status {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface-alt);
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       font-weight: 600;
-      font-family: var(--font-mono);
+      color: var(--ink-muted);
     }
 
     .conn-dot {
@@ -136,17 +153,41 @@
       height: 8px;
       border-radius: 50%;
       background: #9ca3af;
+      flex-shrink: 0;
     }
     .conn-dot.online { background: var(--accent-green); }
     .conn-dot.busy { background: var(--accent-amber); }
 
-    /* Buttons & Inputs */
+    @media (max-width: 860px) {
+      .top-nav { display: none; }
+    }
+
+    /* Sub-toolbar below sticky header */
+    .quick-bar {
+      max-width: 1280px;
+      margin: 14px auto 0;
+      padding: 0 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .quick-bar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Buttons & Inputs (>=44px touch targets) */
     button, .btn {
       font-family: var(--font-sans);
       font-size: 0.86rem;
       font-weight: 600;
-      min-height: 42px;
-      padding: 8px 14px;
+      min-height: 44px;
+      padding: 8px 15px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border-strong);
       background: var(--surface);
@@ -158,10 +199,11 @@
       gap: 7px;
       transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
       white-space: nowrap;
+      text-decoration: none;
     }
 
-    button:hover:not(:disabled) { background: var(--surface-alt); }
-    button:active:not(:disabled) { transform: translateY(1px); }
+    button:hover:not(:disabled), .btn:hover { background: var(--surface-alt); text-decoration: none; }
+    button:active:not(:disabled), .btn:active { transform: translateY(1px); }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .btn-primary {
@@ -176,7 +218,7 @@
       color: #ffffff;
       border-color: var(--accent-blue);
     }
-    .btn-blue:hover:not(:disabled) { background: #1d4ed8; }
+    .btn-blue:hover:not(:disabled) { background: #1e40af; }
 
     .btn-red {
       background: var(--accent-red);
@@ -193,9 +235,9 @@
     .btn-soft-red:hover:not(:disabled) { background: #fee2e2; }
 
     .btn-sm {
-      min-height: 36px;
-      padding: 5px 10px;
-      font-size: 0.8rem;
+      min-height: 40px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
     }
 
     input[type="text"],
@@ -203,8 +245,8 @@
     select {
       font-family: var(--font-sans);
       font-size: 0.88rem;
-      min-height: 40px;
-      padding: 6px 10px;
+      min-height: 44px;
+      padding: 7px 10px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border-strong);
       background: var(--surface);
@@ -218,11 +260,11 @@
       cursor: pointer;
     }
 
-    /* Main Container & Grid */
+    /* Main Layout */
     .container {
-      max-width: 1320px;
+      max-width: 1280px;
       margin: 0 auto;
-      padding: 20px 16px 48px;
+      padding: 16px 16px 56px;
       display: flex;
       flex-direction: column;
       gap: 20px;
@@ -252,16 +294,14 @@
       flex-wrap: wrap;
       gap: 12px;
     }
-
     .tracker-banner.active { display: flex; }
 
     .grid-main {
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
+      grid-template-columns: 1.12fr 0.88fr;
       gap: 20px;
       align-items: start;
     }
-
     @media (max-width: 1024px) {
       .grid-main { grid-template-columns: 1fr; }
     }
@@ -271,7 +311,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       box-shadow: var(--shadow);
-      padding: 18px;
+      padding: 20px;
     }
 
     .card-header {
@@ -280,32 +320,39 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
       padding-bottom: 12px;
       border-bottom: 1px solid var(--border);
     }
 
     .card-title {
-      font-size: 1rem;
-      font-weight: 700;
-      letter-spacing: -0.01em;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
     }
 
     .card-sub {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .meta-line {
+      font-family: var(--font-mono);
       font-size: 0.78rem;
       color: var(--ink-muted);
     }
 
-    /* Uploader & EPD Bezel */
+    /* Realistic EPD Hardware Bezel */
     .epd-bezel {
-      background: #1d1d1b;
-      padding: 14px;
+      background: #1a1a18;
+      padding: 16px;
       border-radius: 14px;
-      border: 2px solid #2f2f2b;
+      border: 2px solid #2e2e2a;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
     }
 
     .epd-screen-frame {
@@ -315,7 +362,6 @@
       border-radius: 4px;
       overflow: hidden;
       border: 2px solid #090908;
-      position: relative;
     }
 
     #previewCanvas {
@@ -333,23 +379,65 @@
       max-width: 500px;
       display: flex;
       justify-content: space-between;
-      color: #a8a498;
+      color: #b4b0a4;
       font-family: var(--font-mono);
       font-size: 0.72rem;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .dropzone {
       border: 2px dashed var(--border-strong);
       border-radius: var(--radius-sm);
       background: var(--surface-alt);
-      padding: 14px;
+      padding: 18px 14px;
       text-align: center;
       cursor: pointer;
       transition: border-color 0.15s ease, background 0.15s ease;
     }
+    .dropzone:hover { border-color: var(--ink); }
     .dropzone.dragover {
       border-color: var(--accent-blue);
       background: var(--accent-blue-soft);
+    }
+
+    /* Collapsible Photo Adjustments Dropdown */
+    .settings-dropdown {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      overflow: hidden;
+    }
+
+    .settings-dropdown summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 12px 14px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 44px;
+      user-select: none;
+    }
+    .settings-dropdown summary::-webkit-details-marker { display: none; }
+    .settings-dropdown summary::after {
+      content: "▾";
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+      transition: transform 0.15s ease;
+    }
+    .settings-dropdown[open] summary::after { transform: rotate(180deg); }
+
+    .settings-dropdown-body {
+      padding: 14px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
 
     .form-grid {
@@ -358,10 +446,20 @@
       gap: 10px;
     }
 
+    .nfc-grid {
+      display: grid;
+      grid-template-columns: minmax(210px, 260px) 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+    @media (max-width: 680px) {
+      .nfc-grid { grid-template-columns: 1fr; }
+    }
+
     .field label {
       display: flex;
       justify-content: space-between;
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       font-weight: 600;
       color: var(--ink-muted);
       margin-bottom: 4px;
@@ -371,12 +469,13 @@
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+      align-items: center;
     }
 
     .chip-btn {
-      min-height: 34px;
-      padding: 4px 10px;
-      font-size: 0.78rem;
+      min-height: 40px;
+      padding: 5px 12px;
+      font-size: 0.8rem;
       font-family: var(--font-mono);
       border-radius: 6px;
       border: 1px solid var(--border-strong);
@@ -384,13 +483,13 @@
     }
     .chip-btn.active {
       background: var(--ink);
-      color: #fff;
+      color: #ffffff;
       border-color: var(--ink);
     }
 
     .progress-wrap {
       display: none;
-      margin-top: 10px;
+      margin-top: 4px;
     }
     .progress-wrap.active { display: block; }
     .progress-track {
@@ -407,8 +506,8 @@
       transition: width 0.15s ease;
     }
     .progress-label {
-      margin-top: 4px;
-      font-size: 0.76rem;
+      margin-top: 5px;
+      font-size: 0.78rem;
       font-family: var(--font-mono);
       color: var(--ink-muted);
       display: flex;
@@ -418,11 +517,11 @@
     /* Telemetry Stats */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 8px;
       margin-bottom: 14px;
     }
-    @media (max-width: 520px) {
+    @media (max-width: 640px) {
       .kpi-grid { grid-template-columns: repeat(2, 1fr); }
     }
 
@@ -430,7 +529,7 @@
       background: var(--surface-alt);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      padding: 8px 10px;
+      padding: 9px 11px;
     }
     .kpi-label {
       font-size: 0.7rem;
@@ -440,7 +539,7 @@
       font-weight: 700;
     }
     .kpi-val {
-      font-size: 0.96rem;
+      font-size: 0.94rem;
       font-weight: 700;
       font-family: var(--font-mono);
       margin-top: 2px;
@@ -454,7 +553,7 @@
     }
     .stat-row {
       display: grid;
-      grid-template-columns: 62px 1fr 44px;
+      grid-template-columns: 64px 1fr 44px;
       align-items: center;
       gap: 8px;
       font-size: 0.8rem;
@@ -481,7 +580,10 @@
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
-      margin: 12px 0;
+      margin: 10px 0;
+    }
+    @media (max-width: 480px) {
+      .brand-grid { grid-template-columns: repeat(2, 1fr); }
     }
     .brand-box {
       border: 1px solid var(--border);
@@ -500,7 +602,6 @@
       gap: 10px;
       margin-top: 12px;
     }
-
     .slide-card {
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
@@ -513,7 +614,7 @@
     .slide-thumb {
       width: 100%;
       aspect-ratio: 250 / 122;
-      background: #fff;
+      background: #ffffff;
       border: 1px solid var(--border-strong);
       border-radius: 4px;
       image-rendering: pixelated;
@@ -522,7 +623,7 @@
 
     .slot-strip {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
       gap: 6px;
       margin-top: 10px;
     }
@@ -540,75 +641,91 @@
       background: var(--accent-blue-soft);
     }
 
-    /* Guide & SVG Illustration */
-    .guide-layout {
-      display: grid;
-      grid-template-columns: 1.05fr 0.95fr;
-      gap: 20px;
-      align-items: start;
-    }
-    @media (max-width: 960px) {
-      .guide-layout { grid-template-columns: 1fr; }
+    /* Illustrated End-User Guide */
+    .guide-diagram-wrap {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: #faf9f5;
+      padding: 14px;
+      margin-bottom: 16px;
     }
 
     .guide-legend {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
       gap: 10px;
     }
 
     .legend-item {
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      padding: 10px 12px;
+      padding: 12px 14px;
       background: var(--surface-alt);
-      font-size: 0.82rem;
+      font-size: 0.84rem;
+    }
+    .legend-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 5px;
+      font-weight: 700;
+      font-size: 0.88rem;
     }
     .legend-num {
       display: inline-grid;
       place-items: center;
-      width: 20px;
-      height: 20px;
+      width: 22px;
+      height: 22px;
       border-radius: 50%;
       background: var(--ink);
-      color: #fff;
-      font-size: 0.72rem;
+      color: #ffffff;
+      font-size: 0.74rem;
       font-family: var(--font-mono);
       font-weight: 700;
-      margin-right: 6px;
+      flex-shrink: 0;
     }
     .legend-num.red { background: var(--accent-red); }
+    .legend-item p { color: var(--ink-muted); font-size: 0.82rem; }
 
     .mechanics-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
       gap: 12px;
       margin-top: 16px;
     }
     .mech-card {
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      padding: 12px 14px;
+      padding: 14px 16px;
       background: var(--surface);
       font-size: 0.84rem;
     }
     .mech-card h4 {
-      font-size: 0.9rem;
-      margin-bottom: 5px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .mech-card p, .mech-card ul {
+      color: var(--ink-muted);
+      font-size: 0.83rem;
+    }
+    .mech-card ul {
+      padding-left: 18px;
+      margin-top: 6px;
       display: flex;
-      align-items: center;
-      gap: 6px;
+      flex-direction: column;
+      gap: 4px;
     }
 
-    /* Log & Toast */
+    /* BLE Activity Console (Very Bottom of Page) */
     .log-box {
       font-family: var(--font-mono);
-      font-size: 0.76rem;
-      background: #141413;
-      color: #d6d3c9;
+      font-size: 0.77rem;
+      background: #151513;
+      color: #dcd9cf;
       border-radius: var(--radius-sm);
       padding: 12px;
-      height: 180px;
+      height: 170px;
       overflow-y: auto;
       line-height: 1.55;
     }
@@ -619,23 +736,19 @@
       right: 20px;
       z-index: 60;
       background: var(--ink);
-      color: #fff;
+      color: #ffffff;
       padding: 10px 16px;
       border-radius: 10px;
       font-size: 0.85rem;
       font-weight: 600;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
       opacity: 0;
       pointer-events: none;
       transform: translateY(10px);
       transition: opacity 0.2s ease, transform 0.2s ease;
     }
-    .toast.show {
-      opacity: 1;
-      transform: translateY(0);
-    }
+    .toast.show { opacity: 1; transform: translateY(0); }
 
-    /* Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -654,7 +767,7 @@
       max-width: 400px;
       width: 100%;
       padding: 20px;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
     }
   </style>
 </head>
@@ -662,8 +775,8 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M5 9l2-5 4 3h2l4-3 2 5c1 2 1 6-1 8-2 2-4 3-6 3s-4-1-6-3c-2-2-2-6-1-8z"/>
             <circle cx="9.5" cy="12" r="1" fill="currentColor"/>
             <circle cx="14.5" cy="12" r="1" fill="currentColor"/>
@@ -671,46 +784,64 @@
         </div>
         <div>
           <div class="brand-title">E-Ink Cat Studio</div>
-          <div class="brand-sub">Hanshow Stellar 250x122 BWR · BLE Companion</div>
+          <div class="brand-sub">Hanshow Stellar 2.13" Companion</div>
         </div>
       </div>
 
-      <div class="topbar-actions">
-        <div class="conn-pill" id="connPill">
+      <nav class="top-nav" aria-label="Sections">
+        <a href="#studioSection">Photo Studio</a>
+        <a href="#telemetrySection">Pet &amp; Radar</a>
+        <a href="#slideshowSection">Slideshow</a>
+        <a href="#nfcSection">NFC Writer</a>
+        <a href="#guideSection">How It Works</a>
+      </nav>
+
+      <div class="top-cta">
+        <div class="conn-status">
           <span class="conn-dot" id="connDot"></span>
           <span id="connText">Disconnected</span>
         </div>
         <button id="connectBtn" class="btn-blue" onclick="toggleConnect()">Connect Tag</button>
-        <button id="returnMainBtn" class="btn-primary" onclick="returnToTamagotchi()" title="Stop Photo or Slideshow Mode and return to the Tamagotchi screen">Return to Tamagotchi</button>
-        <button onclick="syncTimeAndDate()" title="Sync clock, day of week, and dd-mm-yyyy date">Sync Time & Date</button>
-        <a href="uart_flasher.html" class="btn btn-sm" style="text-decoration:none;">UART Flasher</a>
-        <a href="ATC_TLSR_PaperBLEcontrol.html" class="btn btn-sm" style="text-decoration:none;">Legacy OTA</a>
       </div>
     </div>
   </header>
 
+  <div class="quick-bar">
+    <div class="quick-bar-group">
+      <button id="returnMainBtn" class="btn-primary" onclick="returnToTamagotchi()" title="Stop Photo or Slideshow Mode and return to your animated cat">Return to Tamagotchi</button>
+      <button onclick="syncTimeAndDate()" title="Send your current clock, day of week, and date to the tag">Sync Time &amp; Date</button>
+    </div>
+    <div class="quick-bar-group">
+      <a href="uart_flasher.html" class="btn btn-sm">UART Flasher</a>
+      <a href="ATC_TLSR_PaperBLEcontrol.html" class="btn btn-sm">Legacy OTA</a>
+    </div>
+  </div>
+
   <main class="container">
     <div id="bleSupportWarn" class="banner-warning">
-      Web Bluetooth is not available in this browser context. Use Chrome or Edge on desktop/Android over HTTPS or localhost to connect directly to your tag.
+      Web Bluetooth is not available in this browser. Open this page in Chrome or Edge on desktop or Android (over localhost or HTTPS) to connect directly to your tag.
     </div>
 
     <div id="trackerAlertBanner" class="tracker-banner">
       <div>
         <div style="font-weight:800;font-size:1rem;" id="trackerAlertTitle">TRACKER DETECTED NEARBY</div>
-        <div style="font-size:0.86rem;margin-top:2px;" id="trackerAlertDetail">Waiting for telemetry...</div>
+        <div style="font-size:0.86rem;margin-top:2px;" id="trackerAlertDetail">Waiting for scan results...</div>
       </div>
-      <div style="font-family:var(--font-mono);font-size:0.85rem;font-weight:700;" id="trackerAlertMeta"></div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="font-family:var(--font-mono);font-size:0.84rem;font-weight:700;" id="trackerAlertMeta"></div>
+        <button type="button" id="trustTrackerBtn" class="btn-sm" style="display:none;border-color:#7f1d1d;color:#7f1d1d;background:#ffffff;" onclick="trustActiveTracker()">Trust This Tracker</button>
+      </div>
     </div>
 
     <div class="grid-main">
       <!-- LEFT COLUMN: Photo Mode Uploader & Canvas Studio -->
-      <section class="card">
+      <section class="card" id="studioSection">
         <div class="card-header">
           <div>
-            <div class="card-title">Photo Mode & Image Studio</div>
-            <div class="card-sub">Smart 250x122 Black / White / Red dithering + timed or permanent display</div>
+            <div class="card-title">Photo Mode &amp; Image Uploader</div>
+            <div class="card-sub">Drop any image, generate a QR code, or draw directly for the 3-color screen</div>
           </div>
-          <div style="font-family:var(--font-mono);font-size:0.78rem;color:var(--ink-muted);" id="pixelStats">250 x 122 px</div>
+          <div class="meta-line" id="pixelStats">250 x 122 px</div>
         </div>
 
         <div class="epd-bezel">
@@ -718,90 +849,106 @@
             <canvas id="previewCanvas" width="250" height="122"></canvas>
           </div>
           <div class="epd-bezel-meta">
-            <span>HANSHOW STELLAR 2.13" BWR (250x122)</span>
+            <span>250x122 3-COLOR E-PAPER PREVIEW</span>
             <span id="previewTimeLabel">--</span>
           </div>
         </div>
-        <!-- Hidden 250x128 stride canvas matching hardware 4000-byte RAM layout -->
         <canvas id="epdPackCanvas" width="250" height="128" style="display:none;"></canvas>
 
         <div style="margin-top:14px;display:flex;flex-direction:column;gap:12px;">
-          <div id="dropzone" class="dropzone" onclick="document.getElementById('imageInput').click()">
-            <input type="file" id="imageInput" accept="image/*" style="display:none;" onchange="handleImageUpload(this.files[0])" />
-            <div style="font-weight:700;font-size:0.9rem;">Drop an image here or tap to browse</div>
-            <div style="font-size:0.78rem;color:var(--ink-muted);">Supports PNG, JPG, WebP, BMP, SVG — automatically resized & BWR dithered for 250x122 e-paper</div>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:stretch;">
+            <div id="dropzone" class="dropzone" onclick="document.getElementById('imageInput').click()">
+              <input type="file" id="imageInput" accept="image/*" style="display:none;" onchange="handleImageUpload(this.files[0])" />
+              <div style="font-weight:700;font-size:0.92rem;">Drop an image here or tap to browse</div>
+              <div style="font-size:0.8rem;color:var(--ink-muted);margin-top:2px;">PNG, JPG, WebP, or SVG — fitted in Black, White &amp; Red</div>
+            </div>
+            <button type="button" class="btn-blue" style="flex-direction:column;padding:12px 16px;min-width:128px;height:auto;" onclick="openQrModal()" title="Create a scannable QR code on the 250x122 screen">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+                <path d="M14 14h3v3h-3zM19 14h2v2h-2zM14 19h2v2h-2zM18 18h3v3h-3z"/>
+              </svg>
+              <span>QR Code</span>
+            </button>
           </div>
 
-          <div class="form-grid">
-            <div class="field">
-              <label for="fitMode">Crop & Fit</label>
-              <select id="fitMode" onchange="reprocessSourceImage()">
-                <option value="cover" selected>Fill & Center Crop</option>
-                <option value="contain-white">Fit Whole (White Bars)</option>
-                <option value="contain-black">Fit Whole (Black Bars)</option>
-                <option value="stretch">Stretch to 250x122</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="ditherMode">Dither Algorithm</label>
-              <select id="ditherMode" onchange="reprocessSourceImage()">
-                <option value="bwr_Atkinson" selected>BWR Atkinson (Best BWR)</option>
-                <option value="bwr_floydsteinberg">BWR Floyd-Steinberg</option>
-                <option value="Atkinson">B&W Atkinson (Crisp)</option>
-                <option value="floydsteinberg">B&W Floyd-Steinberg</option>
-                <option value="bayer">B&W Bayer 4x4</option>
-                <option value="none">B&W Sharp Threshold</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="invertColors">Tone Options</label>
-              <div style="display:flex;gap:6px;">
-                <button type="button" class="btn-sm" style="flex:1;" onclick="toggleInvert()">Invert</button>
-                <button type="button" class="btn-sm" style="flex:1;" onclick="rotateSource90()">Rotate 90°</button>
+          <!-- Hidden Photo Settings Dropdown with sensible defaults -->
+          <details class="settings-dropdown">
+            <summary>
+              <span>Photo Settings &amp; Quick Sketch</span>
+              <span style="font-size:0.76rem;font-weight:500;color:var(--ink-muted);margin-left:auto;">Default: Fill &amp; BWR Atkinson</span>
+            </summary>
+            <div class="settings-dropdown-body">
+              <div class="form-grid">
+                <div class="field">
+                  <label for="fitMode">Crop &amp; Fit</label>
+                  <select id="fitMode" onchange="reprocessSourceImage()">
+                    <option value="cover" selected>Fill &amp; Center Crop</option>
+                    <option value="contain-white">Fit Whole (White Bars)</option>
+                    <option value="contain-black">Fit Whole (Black Bars)</option>
+                    <option value="stretch">Stretch to Screen</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="ditherMode">Color Style</label>
+                  <select id="ditherMode" onchange="reprocessSourceImage()">
+                    <option value="bwr_Atkinson" selected>3-Color Atkinson (Recommended)</option>
+                    <option value="bwr_floydsteinberg">3-Color Smooth Blend</option>
+                    <option value="Atkinson">Crisp Black &amp; White</option>
+                    <option value="floydsteinberg">Smooth Black &amp; White</option>
+                    <option value="bayer">Retro Halftone Grid</option>
+                    <option value="none">High-Contrast Line Art</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Orientation &amp; Tone</label>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="btn-sm" style="flex:1;" onclick="toggleInvert()">Invert</button>
+                    <button type="button" class="btn-sm" style="flex:1;" onclick="rotateSource90()">Rotate 90°</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="brightnessRange">Brightness <span id="brightnessVal">0</span></label>
+                  <input type="range" id="brightnessRange" min="-80" max="80" value="0" oninput="onAdjustmentChange()" />
+                </div>
+                <div class="field">
+                  <label for="contrastRange">Contrast <span id="contrastVal">12</span></label>
+                  <input type="range" id="contrastRange" min="-60" max="80" value="12" oninput="onAdjustmentChange()" />
+                </div>
+                <div class="field">
+                  <label for="thresholdRange">B&amp;W Threshold <span id="thresholdVal">128</span></label>
+                  <input type="range" id="thresholdRange" min="20" max="235" value="128" oninput="onAdjustmentChange()" />
+                </div>
+              </div>
+
+              <div style="padding-top:8px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                <span style="font-size:0.8rem;font-weight:700;color:var(--ink-muted);">Quick Sketch:</span>
+                <select id="brushColor" style="width:auto;min-height:40px;font-size:0.82rem;">
+                  <option value="off">Inspect Only</option>
+                  <option value="#000000">Black Pen</option>
+                  <option value="#ff0000">Red Pen</option>
+                  <option value="#ffffff">White Eraser</option>
+                </select>
+                <select id="brushSize" style="width:auto;min-height:40px;font-size:0.82rem;">
+                  <option value="1">1 px</option>
+                  <option value="2" selected>2 px</option>
+                  <option value="4">4 px</option>
+                  <option value="7">7 px</option>
+                </select>
+                <button type="button" class="btn-sm" onclick="clearPreviewCanvas('#ffffff')">Fill White</button>
+                <button type="button" class="btn-sm" onclick="clearPreviewCanvas('#000000')">Fill Black</button>
+                <button type="button" class="btn-sm" onclick="drawSampleCatCard()">Sample Cat</button>
               </div>
             </div>
-          </div>
-
-          <div class="form-grid">
-            <div class="field">
-              <label for="brightnessRange">Brightness <span id="brightnessVal">0</span></label>
-              <input type="range" id="brightnessRange" min="-80" max="80" value="0" oninput="onAdjustmentChange()" />
-            </div>
-            <div class="field">
-              <label for="contrastRange">Contrast <span id="contrastVal">10</span></label>
-              <input type="range" id="contrastRange" min="-60" max="80" value="10" oninput="onAdjustmentChange()" />
-            </div>
-            <div class="field">
-              <label for="thresholdRange">B&W Threshold <span id="thresholdVal">128</span></label>
-              <input type="range" id="thresholdRange" min="20" max="235" value="128" oninput="onAdjustmentChange()" />
-            </div>
-          </div>
-
-          <!-- Canvas Sketch / Quick Text Bar -->
-          <div style="padding:10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-alt);display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <span style="font-size:0.78rem;font-weight:700;color:var(--ink-muted);">Quick Sketch:</span>
-            <select id="brushColor" style="width:auto;min-height:34px;font-size:0.8rem;">
-              <option value="off">Inspect Only</option>
-              <option value="#000000">Black Pen</option>
-              <option value="#ff0000">Red Pen</option>
-              <option value="#ffffff">White Eraser</option>
-            </select>
-            <select id="brushSize" style="width:auto;min-height:34px;font-size:0.8rem;">
-              <option value="1">1 px</option>
-              <option value="2" selected>2 px</option>
-              <option value="4">4 px</option>
-              <option value="7">7 px</option>
-            </select>
-            <button type="button" class="btn-sm" onclick="clearPreviewCanvas('#ffffff')">Fill White</button>
-            <button type="button" class="btn-sm" onclick="clearPreviewCanvas('#000000')">Fill Black</button>
-            <button type="button" class="btn-sm" onclick="drawSampleCatCard()">Load Sample</button>
-          </div>
+          </details>
 
           <!-- Photo Mode Timer -->
-          <div style="padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);">
-            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-              <span style="font-size:0.82rem;font-weight:700;">Photo Mode Duration (auto-returns to Tamagotchi when timer expires)</span>
-              <span style="font-size:0.75rem;color:var(--ink-muted);">RF/NFC scanning pauses automatically to save battery</span>
+          <div style="padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+              <span style="font-size:0.84rem;font-weight:700;">Display Duration</span>
+              <span style="font-size:0.78rem;color:var(--ink-muted);">Returns to your cat automatically when the timer ends</span>
             </div>
             <div class="preset-row" id="photoTimerPresets">
               <button type="button" class="chip-btn active" onclick="setPhotoDurationPreset(0, this)">Permanent</button>
@@ -811,16 +958,16 @@
               <button type="button" class="chip-btn" onclick="setPhotoDurationPreset(900, this)">15m</button>
               <button type="button" class="chip-btn" onclick="setPhotoDurationPreset(3600, this)">1h</button>
               <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
-                <input type="number" id="photoCustomSec" min="0" max="604800" value="0" style="width:92px;min-height:34px;font-family:var(--font-mono);" oninput="onCustomPhotoSecInput()" />
+                <input type="number" id="photoCustomSec" min="0" max="604800" value="0" style="width:94px;min-height:40px;font-family:var(--font-mono);" oninput="onCustomPhotoSecInput()" />
                 <span style="font-size:0.78rem;color:var(--ink-muted);">sec</span>
               </div>
             </div>
           </div>
 
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button class="btn-primary" style="flex:1;min-width:190px;" onclick="uploadAndShowPhoto(true)">Upload & Display Photo</button>
-            <button onclick="updateActivePhotoTimer()" title="Change timer on the currently displayed photo without re-uploading">Update Photo Timer</button>
-            <button onclick="addCanvasToSlideshow()">+ Add Canvas to Slideshow</button>
+            <button class="btn-primary" style="flex:1;min-width:190px;" onclick="uploadAndShowPhoto(true)">Upload &amp; Display Photo</button>
+            <button onclick="updateActivePhotoTimer()" title="Update the countdown on the photo currently shown on the tag">Update Timer</button>
+            <button onclick="addCanvasToSlideshow()">+ Add to Slideshow</button>
           </div>
 
           <div class="progress-wrap" id="uploadProgressWrap">
@@ -834,21 +981,21 @@
       </section>
 
       <!-- RIGHT COLUMN: Live Tamagotchi Telemetry, Brand Breakdown & Controls -->
-      <section class="card">
+      <section class="card" id="telemetrySection">
         <div class="card-header">
           <div>
-            <div class="card-title">Live Tag Telemetry & Care</div>
-            <div class="card-sub">Synced live via RxTx notifications (`0xC6` + `0xC9` + `0xCA`)</div>
+            <div class="card-title">Live Pet &amp; Nearby Radar</div>
+            <div class="card-sub">Updated automatically from your tag every 30 seconds or right after a scan</div>
           </div>
           <div style="display:flex;gap:6px;">
-            <button type="button" class="btn-sm" onclick="queryTelemetry()">Refresh Stats</button>
-            <button type="button" class="btn-sm" onclick="forceScreenRefresh()">Force EPD Draw</button>
+            <button type="button" class="btn-sm" onclick="queryTelemetry()">Refresh</button>
+            <button type="button" class="btn-sm" onclick="forceScreenRefresh()">Redraw Screen</button>
           </div>
         </div>
 
         <div class="kpi-grid">
           <div class="kpi-box">
-            <div class="kpi-label">Pet & Stage</div>
+            <div class="kpi-label">Pet &amp; Stage</div>
             <div class="kpi-val" id="telPet">--</div>
           </div>
           <div class="kpi-box">
@@ -860,16 +1007,24 @@
             <div class="kpi-val" id="telMood">--</div>
           </div>
           <div class="kpi-box">
+            <div class="kpi-label">Environment</div>
+            <div class="kpi-val" id="telEnv">--</div>
+          </div>
+          <div class="kpi-box">
             <div class="kpi-label">Battery</div>
             <div class="kpi-val" id="telBatt">--</div>
           </div>
           <div class="kpi-box">
-            <div class="kpi-label">Temp & XP</div>
+            <div class="kpi-label">Temp &amp; XP</div>
             <div class="kpi-val" id="telTempXp">--</div>
           </div>
           <div class="kpi-box">
             <div class="kpi-label">Age / RF / NFC</div>
             <div class="kpi-val" id="telActivity">--</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Playdates</div>
+            <div class="kpi-val" id="telPlaydate">--</div>
           </div>
         </div>
 
@@ -896,10 +1051,10 @@
           </div>
         </div>
 
-        <!-- RF Crowd & Per-Brand Counters -->
+        <!-- RF Crowd, Environment & Per-Brand Counters -->
         <div style="padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-alt);">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-            <span style="font-size:0.82rem;font-weight:700;">RF Crowd & Per-Brand Device Counters</span>
+            <span style="font-size:0.84rem;font-weight:700;">Nearby Devices by Brand</span>
             <span style="font-family:var(--font-mono);font-size:0.8rem;font-weight:700;" id="telCrowd">DEV: -- / -- · Peak: -- dBm</span>
           </div>
           <div class="brand-grid">
@@ -920,39 +1075,42 @@
               <div class="brand-count" id="brandOther">--</div>
             </div>
           </div>
-          <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--ink-muted);font-family:var(--font-mono);" id="telTrackerFoot">
-            <span>Following alerts: -- · Monitored candidates: -- · Lifetime alerts: --</span>
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;">
+            <div style="font-size:0.76rem;color:var(--ink-muted);font-family:var(--font-mono);" id="telTrackerFoot">
+              Following alerts: -- · Monitored: -- · Trusted: --/4 · Alerts: --
+            </div>
+            <button type="button" class="btn-sm" style="min-height:36px;padding:4px 10px;font-size:0.76rem;" onclick="resetTrustedTrackers()">Reset Trusted</button>
           </div>
+          <div id="playdateStatusLine" style="display:none;margin-top:8px;padding:7px 10px;border-radius:6px;background:#fdf2f8;border:1px solid #fbcfe8;color:#9d174d;font-size:0.78rem;font-weight:600;"></div>
         </div>
 
-        <!-- Care Buttons -->
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
           <button style="flex:1;" onclick="sendRxTxHex('c0')">Pet Cat (+Joy)</button>
-          <button style="flex:1;" onclick="sendRxTxHex('c1')">Give RF Treat (+Food)</button>
-          <button style="flex:1;" onclick="sendRxTxHex('c8')">Scan BLE RF Now</button>
+          <button style="flex:1;" onclick="sendRxTxHex('c1')">Give Treat (+Food)</button>
+          <button style="flex:1;" onclick="sendRxTxHex('c8')">Scan Area Now</button>
         </div>
 
         <!-- Tag Configuration -->
         <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">
-          <div style="font-size:0.84rem;font-weight:700;">Tamagotchi & Tag Settings</div>
+          <div style="font-size:0.86rem;font-weight:700;">Cat &amp; Tag Preferences</div>
 
           <div class="form-grid">
             <div class="field">
-              <label for="petNameInput">Pet Name (max 10 chars)</label>
+              <label for="petNameInput">Pet Name (max 10 letters)</label>
               <div style="display:flex;gap:6px;">
                 <input type="text" id="petNameInput" maxlength="10" placeholder="MOCHI" />
-                <button type="button" class="btn-sm" onclick="savePetName()">Set</button>
+                <button type="button" class="btn-sm" onclick="savePetName()">Save</button>
               </div>
             </div>
             <div class="field">
-              <label for="ledModeSelect">Heartbeat LED</label>
+              <label for="ledModeSelect">Status Blink &amp; New Device Flash</label>
               <div style="display:flex;gap:6px;">
                 <select id="ledModeSelect">
-                  <option value="0">Off</option>
+                  <option value="0">Off (Silent)</option>
                   <option value="1" selected>Every 30s</option>
                   <option value="2">Every 10s</option>
                 </select>
-                <button type="button" class="btn-sm" onclick="saveLedMode()">Set</button>
+                <button type="button" class="btn-sm" onclick="saveLedMode()">Save</button>
               </div>
             </div>
           </div>
@@ -962,53 +1120,53 @@
               <label for="crowdLimitInput">Crowd Stress Limit (default 30)</label>
               <div style="display:flex;gap:6px;">
                 <input type="number" id="crowdLimitInput" min="3" max="255" value="30" />
-                <button type="button" class="btn-sm" onclick="saveCrowdLimit()">Set</button>
+                <button type="button" class="btn-sm" onclick="saveCrowdLimit()">Save</button>
               </div>
             </div>
             <div class="field">
-              <label for="fullRefreshInput">Full Refresh Interval (min)</label>
+              <label for="fullRefreshInput">Full Screen Clean (minutes)</label>
               <div style="display:flex;gap:6px;">
                 <input type="number" id="fullRefreshInput" min="5" max="120" value="30" />
-                <button type="button" class="btn-sm" onclick="saveRefreshInterval()">Set</button>
+                <button type="button" class="btn-sm" onclick="saveRefreshInterval()">Save</button>
               </div>
             </div>
           </div>
 
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;">
-            <div style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:var(--ink-muted);">
-              <span>Clock Offset (h):</span>
-              <input type="number" id="hourOffsetInput" min="-24" max="24" value="0" style="width:70px;min-height:34px;" />
+            <div style="display:flex;align-items:center;gap:6px;font-size:0.82rem;color:var(--ink-muted);">
+              <span>Clock Offset (hours):</span>
+              <input type="number" id="hourOffsetInput" min="-24" max="24" value="0" style="width:74px;min-height:40px;" />
             </div>
-            <button type="button" class="btn-soft-red btn-sm" onclick="confirmAction('Reset Pet Stats?', 'This resets XP, hunger, happiness, age, and meal counters back to Kitten stage.', () => sendRxTxHex('c7'))">Reset Pet Progress</button>
+            <button type="button" class="btn-soft-red btn-sm" onclick="confirmAction('Reset Pet Progress?', 'This resets XP, food, joy, age, and counters back to a newborn Kitten.', () => sendRxTxHex('c7'))">Reset Pet Progress</button>
           </div>
         </div>
       </section>
     </div>
 
-    <!-- SLIDESHOW & FLASH SLOTS -->
-    <section class="card">
+    <!-- SLIDESHOW & SAVED FRAMES -->
+    <section class="card" id="slideshowSection">
       <div class="card-header">
         <div>
-          <div class="card-title">Slideshow Manager & 12 Flash Slots</div>
-          <div class="card-sub">Store up to 12 frames in flash (`0x40000`–`0x57FFF`), set per-slide timers (min 5s), and auto-return to Tamagotchi when total time finishes</div>
+          <div class="card-title">Slideshow &amp; Saved Photo Slots</div>
+          <div class="card-sub">Save up to 12 photos inside the tag, set how long each slide stays on screen, and choose when to return to your cat</div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;">
           <input type="file" id="multiSlideInput" accept="image/*" multiple style="display:none;" onchange="handleMultiSlideFiles(this.files)" />
           <button type="button" class="btn-sm" onclick="document.getElementById('multiSlideInput').click()">+ Import Images</button>
-          <button type="button" class="btn-sm" onclick="addCanvasToSlideshow()">+ Add Current Canvas</button>
+          <button type="button" class="btn-sm" onclick="addCanvasToSlideshow()">+ Add Preview</button>
           <button type="button" class="btn-sm" onclick="sendRxTxHex('e104')">Resume Saved Slideshow</button>
         </div>
       </div>
 
       <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-alt);">
-        <div class="field" style="min-width:190px;">
-          <label for="slideshowTotalMode">Slideshow Total Time</label>
+        <div class="field" style="min-width:210px;">
+          <label for="slideshowTotalMode">Total Slideshow Run Time</label>
           <select id="slideshowTotalMode" onchange="onSlideshowTotalModeChange()">
-            <option value="0" selected>Loop Forever (0 = no auto-stop)</option>
-            <option value="300">Auto-return after 5 min (300s)</option>
-            <option value="900">Auto-return after 15 min (900s)</option>
-            <option value="1800">Auto-return after 30 min (1800s)</option>
-            <option value="3600">Auto-return after 1 hour (3600s)</option>
+            <option value="0" selected>Loop Forever until stopped</option>
+            <option value="300">Auto-return to Cat after 5 min</option>
+            <option value="900">Auto-return to Cat after 15 min</option>
+            <option value="1800">Auto-return to Cat after 30 min</option>
+            <option value="3600">Auto-return to Cat after 1 hour</option>
             <option value="custom">Custom total seconds</option>
           </select>
         </div>
@@ -1016,224 +1174,378 @@
           <label for="slideshowCustomTotalSec">Total Sec</label>
           <input type="number" id="slideshowCustomTotalSec" min="5" max="604800" value="600" />
         </div>
-        <div class="field" style="width:130px;">
-          <label for="defaultSlideDur">Default Slide (s)</label>
+        <div class="field" style="width:140px;">
+          <label for="defaultSlideDur">Default Slide (sec)</label>
           <input type="number" id="defaultSlideDur" min="5" max="86400" value="20" />
         </div>
         <div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;">
-          <button class="btn-blue" onclick="uploadAndStartSlideshow()">Upload Slides & Start Slideshow</button>
-          <button class="btn-primary" onclick="returnToTamagotchi()">Stop & Return to Cat</button>
+          <button class="btn-blue" onclick="uploadAndStartSlideshow()">Upload &amp; Start Slideshow</button>
+          <button class="btn-primary" onclick="returnToTamagotchi()">Stop &amp; Return to Cat</button>
         </div>
       </div>
 
       <div id="slideQueueContainer" class="slide-list"></div>
 
-      <!-- Direct Flash Slot Quick Controls -->
       <details style="margin-top:14px;">
-        <summary style="cursor:pointer;font-size:0.84rem;font-weight:700;color:var(--ink-muted);">Direct Flash Slot Inspector (Slots 0 – 11)</summary>
+        <summary style="cursor:pointer;font-size:0.84rem;font-weight:700;color:var(--ink-muted);padding:6px 0;">Manage Saved Photo Slots (Slots 0 – 11)</summary>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;">
-          <span style="font-size:0.82rem;">Target Slot:</span>
-          <select id="directSlotIdx" style="width:110px;min-height:36px;">
+          <span style="font-size:0.82rem;">Slot:</span>
+          <select id="directSlotIdx" style="width:120px;min-height:40px;">
             <option value="0">Slot 0</option><option value="1">Slot 1</option><option value="2">Slot 2</option>
             <option value="3">Slot 3</option><option value="4">Slot 4</option><option value="5">Slot 5</option>
             <option value="6">Slot 6</option><option value="7">Slot 7</option><option value="8">Slot 8</option>
             <option value="9">Slot 9</option><option value="10">Slot 10</option><option value="11">Slot 11</option>
           </select>
-          <button type="button" class="btn-sm" onclick="saveCanvasToDirectSlot()">Save Current Canvas to Slot</button>
-          <button type="button" class="btn-sm" onclick="displayDirectSlot()">Show Slot on Screen</button>
-          <button type="button" class="btn-sm btn-soft-red" onclick="eraseDirectSlot()">Erase Slot</button>
+          <button type="button" class="btn-sm" onclick="saveCanvasToDirectSlot()">Save Preview to Slot</button>
+          <button type="button" class="btn-sm" onclick="displayDirectSlot()">Display Saved Slot</button>
+          <button type="button" class="btn-sm btn-soft-red" onclick="eraseDirectSlot()">Clear Slot</button>
         </div>
         <div class="slot-strip" id="slotStrip"></div>
       </details>
     </section>
 
-    <!-- ACTIVITY LOG (COLLAPSIBLE) -->
-    <section class="card">
-      <div class="card-header" style="margin-bottom:10px;padding-bottom:8px;">
+    <!-- NFC TAG WRITER (EASY PRESETS + HIDDEN POWER USER RAW DROPDOWN) -->
+    <section class="card" id="nfcSection">
+      <div class="card-header">
         <div>
-          <div class="card-title">BLE Activity Console</div>
-          <div class="card-sub">Live command confirmations, upload chunks & telemetry events</div>
+          <div class="card-title">NFC Tag Writer</div>
+          <div class="card-sub">Choose what happens when someone taps your tag with a smartphone (no phone app needed)</div>
         </div>
-        <button type="button" class="btn-sm" onclick="clearLog()">Clear Log</button>
+        <div class="meta-line" id="nfcSizeStats">Ready</div>
       </div>
-      <div id="logBox" class="log-box">Ready. Connect your Hanshow Stellar tag to inspect telemetry or upload artwork.</div>
+
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="nfc-grid">
+          <div class="field">
+            <label for="nfcKind">NFC Action Type</label>
+            <select id="nfcKind" onchange="onNfcKindChange()">
+              <option value="link" selected>Website / Social Link</option>
+              <option value="text">Plain Text Note</option>
+              <option value="phone">Phone Call Number</option>
+              <option value="email">Send Email</option>
+              <option value="sms">Text / SMS Message</option>
+              <option value="wifi">Wi-Fi Auto-Join (Android)</option>
+              <option value="geo">Map Location (GPS)</option>
+            </select>
+          </div>
+
+          <div id="nfcDynamicFields" style="display:flex;flex-direction:column;gap:10px;">
+            <!-- Populated cleanly by onNfcKindChange() -->
+          </div>
+        </div>
+
+        <div style="padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-alt);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+          <div style="font-size:0.82rem;color:var(--ink-muted);" id="nfcPreviewSummary">Phones will open: https://example.com</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-primary" id="nfcWriteBtn" onclick="writeFriendlyNfc()">Write to Tag NFC</button>
+          </div>
+        </div>
+
+        <!-- Power User Raw NFC Access (hidden behind dropdown just like Photo Settings) -->
+        <details class="settings-dropdown">
+          <summary>
+            <span>Power User: Raw NFC Memory Read &amp; Write</span>
+            <span style="font-size:0.76rem;font-weight:500;color:var(--ink-muted);margin-left:auto;">Raw Hex Inspector (1024 B)</span>
+          </summary>
+          <div class="settings-dropdown-body">
+            <div class="form-grid">
+              <div class="field">
+                <label for="nfcRawOffset">Start Offset (hex like 0x0010 or decimal)</label>
+                <input type="text" id="nfcRawOffset" value="0x0010" style="font-family:var(--font-mono);" />
+              </div>
+              <div class="field">
+                <label for="nfcReadLen">Bytes to Read</label>
+                <select id="nfcReadLen">
+                  <option value="16">16 bytes</option>
+                  <option value="64" selected>64 bytes</option>
+                  <option value="128">128 bytes</option>
+                  <option value="256">256 bytes</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Read &amp; Utility</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn-sm" style="flex:1;" onclick="readRawNfcRange()">Read Memory</button>
+                  <button type="button" class="btn-sm" style="flex:1;" onclick="writeNfcDefaultHeader()">Restore CC Header</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="nfcDumpBox">Memory Dump (Hex + ASCII)</label>
+              <pre id="nfcDumpBox" class="log-box" style="height:120px;margin:0;white-space:pre;overflow-x:auto;">Connect your tag and click "Read Memory" to inspect NFC EEPROM contents.</pre>
+            </div>
+
+            <div class="field">
+              <label for="nfcRawHexInput">Raw Hex Bytes to Write at Offset (spaces, commas, or colons allowed)</label>
+              <textarea id="nfcRawHexInput" rows="3" placeholder="03 0B D1 01 07 54 02 65 6E 48 65 6C 6C 6F FE" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border-strong);font-family:var(--font-mono);font-size:0.84rem;resize:vertical;"></textarea>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <button type="button" class="btn-sm btn-blue" onclick="writeRawNfcHex()">Write Raw Bytes</button>
+            </div>
+          </div>
+        </details>
+      </div>
     </section>
 
-    <!-- ILLUSTRATED TAMAGOTCHI FIELD GUIDE -->
+    <!-- ILLUSTRATED END-USER GUIDE (NO JARGON) -->
     <section class="card" id="guideSection">
       <div class="card-header">
         <div>
-          <div class="card-title">Tamagotchi Screen Illustrated Guide & How It Works</div>
-          <div class="card-sub">Every indicator on the 250x122 e-ink screen explained, including tracker filtering, partial refresh, and battery design</div>
+          <div class="card-title">Complete Screen Guide &amp; How Everything Works</div>
+          <div class="card-sub">Every number, icon, animation, and alert on your tag explained clearly</div>
         </div>
       </div>
 
-      <div class="guide-layout">
-        <!-- Crisp Vector Miniature of the 250x122 Screen with Numbered Callouts -->
-        <div>
-          <div style="border:2px solid #1c1c1a;border-radius:10px;background:#1c1c1a;padding:10px;">
-            <svg viewBox="0 0 266 138" width="100%" style="display:block;background:#ffffff;border-radius:4px;" role="img" aria-label="Annotated miniature of the 250x122 Tamagotchi E-Ink Screen">
-              <g transform="translate(8,8)">
-                <!-- Outer screen border 250x122 -->
-                <rect x="0" y="0" width="250" height="122" fill="#ffffff" stroke="#d4d0c5" stroke-width="1"/>
-                <!-- Top bar -->
-                <text x="2" y="8" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">14:32 Fri 05-12-2026 94%</text>
-                <text x="154" y="8" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">*BLE</text>
-                <!-- Tracker Red badge example -->
-                <circle cx="188" cy="4.5" r="3.5" fill="none" stroke="#dc2626" stroke-width="1.2"/>
-                <circle cx="188" cy="4.5" r="1.2" fill="#dc2626"/>
-                <rect x="194" y="0" width="52" height="9" rx="1" fill="#dc2626"/>
-                <text x="196" y="7" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#ffffff" font-weight="700">AIRTAG*</text>
+      <!-- High-clarity outer-margin callout diagram so badges NEVER obscure screen elements -->
+      <div class="guide-diagram-wrap">
+        <svg viewBox="0 0 380 186" width="100%" style="display:block;max-width:780px;margin:0 auto;" role="img" aria-label="Annotated guide to the 250x122 e-paper screen">
+          <!-- Hardware Bezel around inner 250x122 screen (offset at x=65, y=32) -->
+          <rect x="57" y="24" width="266" height="138" rx="9" fill="#1d1d1b" stroke="#33322d" stroke-width="1.5"/>
+          <g transform="translate(65, 32)">
+            <!-- White e-paper surface -->
+            <rect x="0" y="0" width="250" height="122" fill="#ffffff"/>
 
-                <!-- Header divider & Vertical split -->
-                <line x1="0" y1="11" x2="250" y2="11" stroke="#111111" stroke-width="1"/>
-                <line x1="99" y1="11" x2="99" y2="122" stroke="#111111" stroke-width="1"/>
+            <!-- TOP BAR -->
+            <text x="2" y="7.5" font-family="JetBrains Mono, monospace" font-size="6.1" fill="#111111" font-weight="700">14:32 Fri 05-12-2026 94%</text>
+            <text x="154" y="7.5" font-family="JetBrains Mono, monospace" font-size="6.1" fill="#111111" font-weight="700">*BLE</text>
+            <!-- Crisp non-inverted Red Tracker Badge (matches real firmware!) -->
+            <circle cx="188.5" cy="4.5" r="3.4" fill="none" stroke="#dc2626" stroke-width="1.1"/>
+            <circle cx="188.5" cy="4.5" r="1.2" fill="#dc2626"/>
+            <text x="196" y="7.5" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#dc2626" font-weight="700">AIRTAG*</text>
+            <line x1="184" y1="9.5" x2="238" y2="9.5" stroke="#dc2626" stroke-width="1"/>
 
-                <!-- Left world -->
-                <text x="4" y="23" font-family="JetBrains Mono, monospace" font-size="6.5" fill="#111111" font-weight="700">CYBER</text>
-                <!-- Sun & twinkling clouds -->
-                <circle cx="12" cy="34" r="3" fill="#111111"/>
-                <line x1="12" y1="29" x2="12" y2="39" stroke="#111111" stroke-width="0.9"/>
-                <line x1="7" y1="34" x2="17" y2="34" stroke="#111111" stroke-width="0.9"/>
-                <!-- Heart mood icon -->
-                <path d="M84 18 c0-2 3-2 3 0 c0-2 3-2 3 0 c0 2.5-3 4.5-3 4.5 s-3-2-3-4.5z" fill="#111111"/>
-                <!-- Mug + butterfly -->
-                <rect x="82" y="75" width="8" height="8" fill="#111111"/>
-                <path d="M90 77 h2 v4 h-2" fill="none" stroke="#111111" stroke-width="1"/>
-                <path d="M8 55 l2 -2 l2 2" fill="none" stroke="#111111" stroke-width="1"/>
+            <!-- Panel Dividers -->
+            <line x1="0" y1="11" x2="250" y2="11" stroke="#111111" stroke-width="1"/>
+            <line x1="99" y1="11" x2="99" y2="122" stroke="#111111" stroke-width="1"/>
 
-                <!-- Cute Cat Silhouette + Fixed Red Scarf -->
-                <path d="M35 45 L35 33 L41 38 Q45 36 49 38 L55 33 L55 45 Q57 50 54 55 L58 76 L33 76 L36 55 Q33 50 35 45 Z" fill="#111111"/>
-                <!-- Ears & eyes -->
-                <rect x="38" y="43" width="5" height="6" fill="#ffffff"/>
-                <rect x="47" y="43" width="5" height="6" fill="#ffffff"/>
-                <rect x="40" y="45" width="2" height="3" fill="#111111"/>
-                <rect x="49" y="45" width="2" height="3" fill="#111111"/>
-                <!-- Red Nose + Red Scarf -->
-                <rect x="44" y="50" width="2" height="2" fill="#dc2626"/>
-                <rect x="36" y="56" width="18" height="4" rx="1" fill="#dc2626"/>
-                <rect x="48" y="60" width="4" height="7" fill="#dc2626"/>
-                <!-- Tail -->
-                <path d="M58 72 Q68 68 69 57" fill="none" stroke="#111111" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- LEFT WORLD -->
+            <text x="4" y="20" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700">CYBER</text>
+            <!-- Sun & rays -->
+            <circle cx="11" cy="36" r="2.6" fill="#111111"/>
+            <line x1="11" y1="30.5" x2="11" y2="41.5" stroke="#111111" stroke-width="0.9"/>
+            <line x1="5.5" y1="36" x2="16.5" y2="36" stroke="#111111" stroke-width="0.9"/>
+            <!-- Cloud & tiny gliding bird -->
+            <path d="M45 20 h11 a2.5 2.5 0 0 0 -1-4.5 a3 3 0 0 0 -5.5 -1 a2.5 2.5 0 0 0 -4.5 2 Z" fill="none" stroke="#111111" stroke-width="0.9"/>
+            <path d="M62 17 l2 1.6 l2 -1.6" fill="none" stroke="#111111" stroke-width="1"/>
+            <!-- Mood Heart -->
+            <path d="M84 17.5 c0-2 3-2 3 0 c0-2 3-2 3 0 c0 2.5-3 4.5-3 4.5 s-3-2-3-4.5z" fill="#111111"/>
+            <!-- Cozy Lamp/Shelf Top + Butterfly & Cozy Plant (ENV:COZY HOME) -->
+            <rect x="6" y="45" width="9" height="4" fill="none" stroke="#111111" stroke-width="0.9"/>
+            <line x1="10.5" y1="49" x2="10.5" y2="52" stroke="#111111" stroke-width="0.9"/>
+            <rect x="9" y="79" width="6" height="5" fill="#111111"/>
+            <line x1="12" y1="78" x2="12" y2="73" stroke="#111111" stroke-width="0.9"/>
+            <line x1="12" y1="76" x2="9" y2="74" stroke="#111111" stroke-width="0.9"/>
+            <line x1="12" y1="75" x2="15" y2="73" stroke="#111111" stroke-width="0.9"/>
 
-                <!-- Ground + Captions -->
-                <line x1="6" y1="85" x2="92" y2="85" stroke="#111111" stroke-width="1"/>
-                <text x="4" y="102" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">Cyber Purr~</text>
-                <text x="4" y="118" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700">RF:214 NFC:9</text>
+            <!-- Sitting Cat Silhouette + Red Nose + Red Scarf -->
+            <path d="M35 44 L35 32 L41 37 Q45 35 49 37 L55 32 L55 44 Q57 49 54 54 L58 76 L33 76 L36 54 Q33 49 35 44 Z" fill="#111111"/>
+            <!-- Left wink + right wide eye -->
+            <path d="M38 46 l2.2 -1.8 l2.2 1.8" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+            <rect x="47" y="42.5" width="4.5" height="5" fill="#ffffff"/>
+            <rect x="48.5" y="44" width="2" height="2.5" fill="#111111"/>
+            <!-- Red Nose + Red Scarf -->
+            <rect x="44" y="49.5" width="2.4" height="2" fill="#dc2626"/>
+            <rect x="35.5" y="55" width="19" height="4.2" rx="1" fill="#dc2626"/>
+            <rect x="47.5" y="59" width="4" height="8" fill="#dc2626"/>
+            <!-- Upright wagging tail -->
+            <path d="M58 72 Q68 68 69 57" fill="none" stroke="#111111" stroke-width="2.5" stroke-linecap="round"/>
 
-                <!-- Right panel -->
-                <text x="105" y="23" font-family="JetBrains Mono, monospace" font-size="6.8" fill="#111111" font-weight="700">MOCHI</text>
-                <text x="178" y="23" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">AGE:3d4h</text>
-                <line x1="103" y1="26" x2="247" y2="26" stroke="#111111" stroke-width="0.9"/>
+            <!-- Steaming Mug + Pixel Snail + Horizon + Woven Home Rug -->
+            <rect x="82" y="75" width="8" height="8" fill="#111111"/>
+            <path d="M90 77 h2.2 v4 h-2.2" fill="none" stroke="#111111" stroke-width="1"/>
+            <line x1="84" y1="67" x2="84" y2="71" stroke="#111111" stroke-width="0.9"/>
+            <line x1="87.5" y1="66" x2="87.5" y2="70" stroke="#111111" stroke-width="0.9"/>
+            <rect x="67" y="82" width="3" height="2.5" fill="#111111"/>
+            <line x1="6" y1="85" x2="92" y2="85" stroke="#111111" stroke-width="1"/>
+            <line x1="22" y1="86.5" x2="72" y2="86.5" stroke="#111111" stroke-width="0.7" stroke-dasharray="8,5"/>
 
-                <!-- Slim stat bars -->
-                <text x="105" y="38" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700">FOOD</text>
-                <rect x="135" y="32" width="82" height="6" fill="none" stroke="#111111" stroke-width="0.9"/>
-                <rect x="136" y="33" width="68" height="4" fill="#111111"/>
-                <text x="221" y="38" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700"> 84%</text>
+            <!-- Captions (Row 11 Mood, Row 12 Environment Profile, Row 14 RF & NFC) -->
+            <text x="4" y="95.5" font-family="JetBrains Mono, monospace" font-size="6.0" fill="#111111" font-weight="700">Cyber Purr~</text>
+            <text x="4" y="103.5" font-family="JetBrains Mono, monospace" font-size="5.8" fill="#111111" font-weight="700">ENV:COZY HOME</text>
+            <text x="4" y="118" font-family="JetBrains Mono, monospace" font-size="5.9" fill="#111111" font-weight="700">RF:214 NFC:9</text>
 
-                <text x="105" y="46" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700">JOY</text>
-                <rect x="135" y="40" width="82" height="6" fill="none" stroke="#111111" stroke-width="0.9"/>
-                <rect x="136" y="41" width="74" height="4" fill="#111111"/>
-                <text x="221" y="46" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700"> 91%</text>
+            <!-- RIGHT DATA PANEL -->
+            <text x="105" y="21" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">MOCHI</text>
+            <text x="178" y="21" font-family="JetBrains Mono, monospace" font-size="6.1" fill="#111111" font-weight="700">AGE:3d4h</text>
+            <line x1="103" y1="26" x2="247" y2="26" stroke="#111111" stroke-width="0.9"/>
 
-                <text x="105" y="54" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700">ENGY</text>
-                <rect x="135" y="48" width="82" height="6" fill="none" stroke="#111111" stroke-width="0.9"/>
-                <rect x="136" y="49" width="70" height="4" fill="#111111"/>
-                <text x="221" y="54" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700"> 86%</text>
+            <text x="105" y="37.5" font-family="JetBrains Mono, monospace" font-size="5.9" fill="#111111" font-weight="700">FOOD</text>
+            <rect x="135" y="32" width="82" height="5.5" fill="none" stroke="#111111" stroke-width="0.9"/>
+            <rect x="136.5" y="33.2" width="67" height="3.2" fill="#111111"/>
+            <text x="221" y="37.5" font-family="JetBrains Mono, monospace" font-size="5.9" fill="#111111" font-weight="700"> 84%</text>
 
-                <line x1="103" y1="58" x2="247" y2="58" stroke="#111111" stroke-width="0.9"/>
-                <text x="105" y="70" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">DEV:14/30    STRS:0%</text>
-                <text x="105" y="86" font-family="JetBrains Mono, monospace" font-size="6.3" fill="#111111" font-weight="700">AP:7 SM:3 GG:2 OT:2</text>
-                <line x1="103" y1="91" x2="247" y2="91" stroke="#111111" stroke-width="0.9"/>
-                <text x="105" y="102" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">TEMP:23C COZY</text>
-                <text x="105" y="118" font-family="JetBrains Mono, monospace" font-size="6.3" fill="#111111" font-weight="700">XP:612  RSSI:-54</text>
+            <text x="105" y="45.5" font-family="JetBrains Mono, monospace" font-size="5.9" fill="#111111" font-weight="700">JOY</text>
+            <rect x="135" y="40" width="82" height="5.5" fill="none" stroke="#111111" stroke-width="0.9"/>
+            <rect x="136.5" y="41.2" width="74" height="3.2" fill="#111111"/>
+            <text x="221" y="45.5" font-family="JetBrains Mono, monospace" font-size="5.9" fill="#111111" font-weight="700"> 91%</text>
 
-                <!-- Callout Badges -->
-                <circle cx="48" cy="3" r="5" fill="#2563eb"/><text x="48" y="5.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">1</text>
-                <circle cx="215" cy="4.5" r="5" fill="#dc2626"/><text x="215" y="6.7" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">2</text>
-                <circle cx="14" cy="21" r="5" fill="#2563eb"/><text x="14" y="23.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">3</text>
-                <circle cx="45" cy="65" r="5" fill="#2563eb"/><text x="45" y="67.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">4</text>
-                <circle cx="85" cy="70" r="5" fill="#2563eb"/><text x="85" y="72.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">5</text>
-                <circle cx="45" cy="108" r="5" fill="#2563eb"/><text x="45" y="110.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">6</text>
-                <circle cx="172" cy="43" r="5" fill="#2563eb"/><text x="172" y="45.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">7</text>
-                <circle cx="132" cy="75" r="5" fill="#2563eb"/><text x="132" y="77.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">8</text>
-                <circle cx="195" cy="83" r="5" fill="#2563eb"/><text x="195" y="85.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">9</text>
-                <circle cx="180" cy="107" r="5" fill="#2563eb"/><text x="180" y="109.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">10</text>
-              </g>
-            </svg>
-          </div>
-          <p style="font-size:0.78rem;color:var(--ink-muted);margin-top:8px;">
-            Annotated mockup of the 250x122 e-ink screen. Blue/red numbers correspond to the legend cards on the right.
-          </p>
+            <text x="105" y="53.5" font-family="JetBrains Mono, monospace" font-size="5.9" fill="#111111" font-weight="700">ENGY</text>
+            <rect x="135" y="48" width="82" height="5.5" fill="none" stroke="#111111" stroke-width="0.9"/>
+            <rect x="136.5" y="49.2" width="69" height="3.2" fill="#111111"/>
+            <text x="221" y="53.5" font-family="JetBrains Mono, monospace" font-size="5.9" fill="#111111" font-weight="700"> 86%</text>
+
+            <line x1="103" y1="58" x2="247" y2="58" stroke="#111111" stroke-width="0.9"/>
+            <text x="105" y="69.5" font-family="JetBrains Mono, monospace" font-size="6.1" fill="#111111" font-weight="700">DEV:14/30    STRS:0%</text>
+            <text x="105" y="85.5" font-family="JetBrains Mono, monospace" font-size="6.0" fill="#111111" font-weight="700">AP:7 SM:3 GG:2 OT:2</text>
+            <line x1="103" y1="91" x2="247" y2="91" stroke="#111111" stroke-width="0.9"/>
+            <text x="105" y="102" font-family="JetBrains Mono, monospace" font-size="6.1" fill="#111111" font-weight="700">TEMP:23C COZY</text>
+            <text x="105" y="117.5" font-family="JetBrains Mono, monospace" font-size="6.0" fill="#111111" font-weight="700">XP:612  RSSI:-54</text>
+          </g>
+
+          <!-- OUTSIDE CALLOUT BADGES & LEADER LINES (Zero obstruction!) -->
+          <!-- 1: Clock, Date & Battery -->
+          <line x1="115" y1="14" x2="115" y2="31" stroke="#1d4ed8" stroke-width="1.1"/>
+          <circle cx="115" cy="31" r="2" fill="#1d4ed8"/>
+          <circle cx="115" cy="12" r="8.5" fill="#1d4ed8"/><text x="115" y="15.2" text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="JetBrains Mono, monospace">1</text>
+
+          <!-- 2: Red Tracker / MAC Badge -->
+          <line x1="278" y1="14" x2="278" y2="31" stroke="#dc2626" stroke-width="1.1"/>
+          <circle cx="278" cy="31" r="2" fill="#dc2626"/>
+          <circle cx="278" cy="12" r="8.5" fill="#dc2626"/><text x="278" y="15.2" text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="JetBrains Mono, monospace">2</text>
+
+          <!-- 3: Stage & Dynamic Sky -->
+          <line x1="40" y1="53" x2="67" y2="53" stroke="#1d4ed8" stroke-width="1.1"/>
+          <circle cx="67" cy="53" r="2" fill="#1d4ed8"/>
+          <circle cx="31" cy="53" r="8.5" fill="#1d4ed8"/><text x="31" y="56.2" text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="JetBrains Mono, monospace">3</text>
+
+          <!-- 4: Animated Cat & Red Scarf -->
+          <line x1="40" y1="92" x2="98" y2="92" stroke="#1d4ed8" stroke-width="1.1"/>
+          <circle cx="98" cy="92" r="2" fill="#1d4ed8"/>
+          <circle cx="31" cy="92" r="8.5" fill="#1d4ed8"/><text x="31" y="95.2" text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="JetBrains Mono, monospace">4</text>
+
+          <!-- 5: Mood & Ambient Weather Props -->
+          <line x1="90" y1="173" x2="147" y2="115" stroke="#1d4ed8" stroke-width="1.1"/>
+          <circle cx="147" cy="115" r="2" fill="#1d4ed8"/>
+          <circle cx="84" cy="174" r="8.5" fill="#1d4ed8"/><text x="84" y="177.2" text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="JetBrains Mono, monospace">5</text>
+
+          <!-- 6: Mood Caption & RF / NFC Counters -->
+          <line x1="40" y1="138" x2="68" y2="146" stroke="#1d4ed8" stroke-width="1.1"/>
+          <circle cx="68" cy="146" r="2" fill="#1d4ed8"/>
+          <circle cx="31" cy="138" r="8.5" fill="#1d4ed8"/><text x="31" y="141.2" text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="JetBrains Mono, monospace">6</text>
+
+          <!-- 7: Name, Age & Status Bars -->
+          <line x1="340" y1="68" x2="310" y2="68" stroke="#1d4ed8" stroke-width="1.1"/>
+          <circle cx="310" cy="68" r="2" fill="#1d4ed8"/>
+          <circle cx="349" cy="68" r="8.5" fill="#1d4ed8"/><text x="349" y="71.2" text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="JetBrains Mono, monospace">7</text>
+
+          <!-- 8: Device Crowd & Stress -->
+          <line x1="340" y1="100" x2="306" y2="100" stroke="#1d4ed8" stroke-width="1.1"/>
+          <circle cx="306" cy="100" r="2" fill="#1d4ed8"/>
+          <circle cx="349" cy="100" r="8.5" fill="#1d4ed8"/><text x="349" y="103.2" text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="JetBrains Mono, monospace">8</text>
+
+          <!-- 9: Per-Brand Counters -->
+          <line x1="340" y1="126" x2="302" y2="117" stroke="#1d4ed8" stroke-width="1.1"/>
+          <circle cx="302" cy="117" r="2" fill="#1d4ed8"/>
+          <circle cx="349" cy="126" r="8.5" fill="#1d4ed8"/><text x="349" y="129.2" text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="JetBrains Mono, monospace">9</text>
+
+          <!-- 10: Temp, XP & Signal Strength -->
+          <line x1="255" y1="173" x2="255" y2="148" stroke="#1d4ed8" stroke-width="1.1"/>
+          <circle cx="255" cy="148" r="2" fill="#1d4ed8"/>
+          <circle cx="255" cy="174" r="8.5" fill="#1d4ed8"/><text x="255" y="177.2" text-anchor="middle" font-size="9" font-weight="800" fill="#fff" font-family="JetBrains Mono, monospace">10</text>
+        </svg>
+      </div>
+
+      <!-- Detailed Legend Items -->
+      <div class="guide-legend">
+        <div class="legend-item">
+          <div class="legend-head"><span class="legend-num">1</span>Clock, Date, Battery &amp; Phone Link</div>
+          <p>Displays <strong>Time</strong>, <strong>Day of Week</strong>, <strong>dd-mm-yyyy Date</strong>, and remaining <strong>Battery %</strong>. When your phone or browser connects over Bluetooth, <code>*BLE</code> appears next to the battery.</p>
         </div>
-
-        <!-- Legend Cards -->
-        <div class="guide-legend">
-          <div class="legend-item">
-            <span class="legend-num">1</span><strong>Clock, Date & Link</strong><br />
-            Shows <code>HH:MM Ddd dd-mm-yyyy Batt%</code> plus <code>*BLE</code> when a phone/PC is connected.
-          </div>
-          <div class="legend-item">
-            <span class="legend-num red">2</span><strong>Red Tracker / MAC Slot</strong><br />
-            Normally shows tag ID (<code>S24_XXXX</code>). Turns solid RED with tracker type (<code>AIRTAG*</code>, <code>SMARTAG</code>, <code>FMD*</code>, <code>TILE*</code>, <code>FOLLOW!</code>) on separated or persistently following trackers.
-          </div>
-          <div class="legend-item">
-            <span class="legend-num">3</span><strong>Stage & Sky / Night World</strong><br />
-            Shows <code>KITTEN</code> → <code>CAT</code> → <code>CYBER</code>. Sky rotates sun rays, clouds, or moon + twinkling stars after sunset.
-          </div>
-          <div class="legend-item">
-            <span class="legend-num">4</span><strong>Animated Cat & Scarf</strong><br />
-            Winks, flicks whiskers, wags tail, wears a knit beanie in cold weather, sweats when hot. Scarf & nose stay fixed RED so BW updates stay partial.
-          </div>
-          <div class="legend-item">
-            <span class="legend-num">5</span><strong>Ambient Weather Props</strong><br />
-            Animated mug + butterfly when cozy, spinning fan + heat waves & iced drink &gt;30°C, crackling campfire + snowman &lt;15°C, candle at night.
-          </div>
-          <div class="legend-item">
-            <span class="legend-num">6</span><strong>Mood Caption & RF/NFC</strong><br />
-            Dynamic status (<code>Purring~</code>, <code>Sniffing RF!</code>, <code>Tag Follows!</code>) and lifetime RF meals + NFC card taps.
-          </div>
-          <div class="legend-item">
-            <span class="legend-num">7</span><strong>Name, Age & Slim Bars</strong><br />
-            Displays Food, Joy, and Energy percentages with compact bars and flashing low-stat alerts (<code>!FOD</code>, <code>!JOY</code>, <code>!ENG</code>).
-          </div>
-          <div class="legend-item">
-            <span class="legend-num">8</span><strong>Crowd & Stress Row</strong><br />
-            <code>DEV:x/30</code> counts unique nearby BLE MACs per scan window. Exceeding <code>30</code> raises Stress and flashes <code>CROWD!</code>.
-          </div>
-          <div class="legend-item">
-            <span class="legend-num">9</span><strong>Per-Brand Counters</strong><br />
-            <code>AP</code> (Apple), <code>SM</code> (Samsung), <code>GG</code> (Google), and <code>OT</code> (Other) unique devices detected in the latest scan window.
-          </div>
-          <div class="legend-item">
-            <span class="legend-num">10</span><strong>Temperature, XP & RSSI</strong><br />
-            Internal sensor temp + comfort zone (<code>CHILLY</code>/<code>COZY</code>/<code>WARM</code>), total XP, and strongest RSSI (switches to <code>TRK:N -dBm</code> during alerts).
-          </div>
+        <div class="legend-item">
+          <div class="legend-head"><span class="legend-num red">2</span>Tag Nameplate or Red Tracker Alert</div>
+          <p>Normally shows your tag's ID (<code>S24_XXXX</code>). Turns <strong>RED</strong> with a radar icon and tracker name (<code>AIRTAG</code>, <code>SMARTAG</code>, <code>TILE</code>, <code>G-FMD</code>, <code>FOLLOW!</code>) if an unaccompanied or following tracker is nearby.</p>
+        </div>
+        <div class="legend-item">
+          <div class="legend-head"><span class="legend-num">3</span>Evolution Stage &amp; Time-of-Day Sky</div>
+          <p>Shows your cat's life stage (<code>KITTEN</code> → <code>CAT</code> → <code>CYBER</code>). Below it sits a live sky: rotating sun, drifting cloud, and gliding bird by day, or crescent moon and twinkling stars from 21:00 to 06:00.</p>
+        </div>
+        <div class="legend-item">
+          <div class="legend-head"><span class="legend-num">4</span>Expressive Cat &amp; Red Scarf</div>
+          <p>Your cat blinks, winks, kneads its paws, wags its tail, wears a knit winter beanie below 15°C, pants and sweats above 30°C, and curls up asleep at night or when Energy gets low.</p>
+        </div>
+        <div class="legend-item">
+          <div class="legend-head"><span class="legend-num">5</span>Mood Icon, Playdate Friend &amp; Scene Props</div>
+          <p>Top-right corner shows your cat's mood icon (or a beating heart during a <strong>Playdate</strong>). Around the yard appear environment-matched props (potted plant &amp; cozy mug at home, laptop &amp; coffee at a café/desk, skyline &amp; scooter on transit, pine tree &amp; butterfly outdoors), weather scenery, or a visiting mini friend cat when another tag is nearby!</p>
+        </div>
+        <div class="legend-item">
+          <div class="legend-head"><span class="legend-num">6</span>Caption, Environment Profile, <code>RF</code> &amp; <code>NFC</code></div>
+          <p>Three crisp lines under the horizon: your cat's current status (<code>Purring~</code>, <code>Playdate! +XP</code>, <code>AirTag Near!</code>), the detected room/place profile (<code>ENV:COZY HOME</code>, <code>ENV:CAFE/DESK</code>, <code>ENV:CITY RUSH</code>, <code>ENV:OUTDOORS</code>, <code>ENV:QUIET RM</code>), and lifetime <strong>RF</strong> snacks &amp; <strong>NFC</strong> taps.</p>
+        </div>
+        <div class="legend-item">
+          <div class="legend-head"><span class="legend-num">7</span>Pet Name, Age &amp; Care Bars</div>
+          <p>Your custom pet name, how long your cat has lived (<code>m</code> / <code>h</code> / <code>d</code>), and three live health bars: <strong>FOOD</strong> (fullness), <strong>JOY</strong> (happiness), and <strong>ENGY</strong> (energy). Low bars flash <code>!FOD</code>, <code>!JOY</code>, or <code>!ENG</code>.</p>
+        </div>
+        <div class="legend-item">
+          <div class="legend-head"><span class="legend-num">8</span>Nearby Crowd (<code>DEV</code>) &amp; Stress</div>
+          <p><code>DEV:14/30</code> shows how many unique Bluetooth devices were spotted in the last 30-second scan versus your Crowd Limit (default 30). Going over the limit flashes <code>CROWD!</code> and increases Stress.</p>
+        </div>
+        <div class="legend-item">
+          <div class="legend-head"><span class="legend-num">9</span>Per-Brand Device Breakdown</div>
+          <p>Breaks down those unique nearby devices by ecosystem: <code>AP</code> (Apple), <code>SM</code> (Samsung), <code>GG</code> (Google), and <code>OT</code> (other headphones, wearables, laptops, or sensors).</p>
+        </div>
+        <div class="legend-item">
+          <div class="legend-head"><span class="legend-num">10</span>Temperature, Total <code>XP</code> &amp; Signal Strength</div>
+          <p>Internal room temperature with comfort label (<code>CHILLY &lt;15°C</code>, <code>COZY 15–30°C</code>, <code>WARM &gt;30°C</code>), total <strong>XP</strong> earned, and strongest signal in dBm (or <code>TRK:N -dBm</code> during a tracker alert).</p>
         </div>
       </div>
 
-      <!-- Mechanics Explainer -->
+      <!-- Detailed Plain-Language How-To Cards -->
       <div class="mechanics-grid">
         <div class="mech-card">
-          <h4>Strict Tracker Filtering & Persistence Alert</h4>
-          <p style="color:var(--ink-muted);">
-            Near-owner Apple Find My items, iPhones, MacBooks, AirPods, near-owner Google FMDN tags (<code>0x40</code>), and connected Samsung SmartTags are excluded from instant alerts. Instant alerts fire only when packets explicitly report separated/lost state (AirTag <code>0x12</code> item tracker with owner bit clear, SmartTag Lost/Overmature <code>2/3</code>, Google FMDN <code>0x41</code>, DULT separated). Regardless of owner status, any tracker seen consistently for <strong>&ge;10 min across &ge;8 windows</strong> triggers a <strong>Follows!</strong> stalking alert.
-          </p>
+          <h4>How You Earn XP &amp; Evolve Your Cat</h4>
+          <p>Your cat grows smarter and unlocks new sprites &amp; cyber ear antennas as its XP or age increases:</p>
+          <ul>
+            <li><strong>Ambient Bluetooth Scans (Automatic):</strong> Every 30 seconds in Tamagotchi mode, scanning <strong>1–2 devices</strong> grants <strong>+1 XP</strong>; scanning <strong>3+ devices</strong> grants <strong>+2 XP</strong>.</li>
+            <li><strong>Cat Playdates (+6 XP):</strong> Whenever another E-Ink Cat Companion tag comes within Bluetooth range, both cats meet on screen with floating hearts — awarding <strong>+6 XP</strong>, <strong>+10% Joy</strong>, and a quick <strong>magenta</strong> LED welcome!</li>
+            <li><strong>Phone NFC Taps (+5 XP):</strong> Touch any smartphone to the tag's NFC reader to earn <strong>+5 XP</strong>, <strong>+5% Joy</strong>, and <strong>-6% Stress</strong>.</li>
+            <li><strong>Evolution Milestones:</strong> Hatches as <strong>Kitten</strong> → evolves to <strong>Cat</strong> at <strong>150 XP</strong> (or 24h) → evolves to <strong>Cyber Cat</strong> at <strong>500 XP</strong> (or 72h).</li>
+          </ul>
         </div>
+
         <div class="mech-card">
-          <h4>10s BW Partial Updates vs RED Hardware Limit</h4>
-          <p style="color:var(--ink-muted);">
-            On the SSD1680 BWR controller, BW partial LUT (<code>~15 Hz</code>, slow crisp drive) updates only changed black/white pixels every 10s without full-screen flicker. Red pigment is physically larger and shares a global ITO electrode, so clearing or shifting RED pixels without pink/brown bleed requires a full multi-second AC flash. Keeping the scarf RED fixed avoids full flashes during normal animations.
-          </p>
+          <h4>Environment Profiles &amp; Dynamic Backgrounds</h4>
+          <p>Instead of flipping randomly from one noisy scan, your tag classifies your surroundings smoothly using device repeat-rate, signal strength, crowd count, and time of day:</p>
+          <ul>
+            <li><strong>Cozy Home (<code>ENV:COZY HOME</code>):</strong> Steady familiar devices (high repeat %), evening/night warmth — shows a cozy lamp shelf, potted plant, and steaming mug.</li>
+            <li><strong>Café / Desk (<code>ENV:CAFE/DESK</code>):</strong> Medium crowd with mixed steady coworkers and passersby — adds a sleek laptop, notebook, and coffee cup.</li>
+            <li><strong>City Rush (<code>ENV:CITY RUSH</code>):</strong> Busy crowd of mostly brand-new passersby (low repeat %) — shows a city skyline and rolling scooter.</li>
+            <li><strong>Outdoors &amp; Quiet Room:</strong> Open breeze scenery with a pine sapling &amp; butterfly, or a peaceful rolling yarn ball when fewer than 3 devices are nearby.</li>
+          </ul>
         </div>
+
         <div class="mech-card">
-          <h4>Blue New-Device LED & Photo Battery Saver</h4>
-          <p style="color:var(--ink-muted);">
-            When a brand-new unseen BLE device appears during Tamagotchi mode (while the e-ink display isn't busy), the RGB LED emits a brief <strong>25 ms blue flash</strong>. Switching to Photo or Slideshow mode automatically shuts off RF scanning, NFC polling, 30s simulation ticks, and LED heartbeats to preserve the CR2450 cells.
-          </p>
+          <h4>Smart Tracker Radar &amp; Trust Whitelist</h4>
+          <p>Built to avoid false alarms around everyday devices while catching suspicious tags — and letting you silence your own:</p>
+          <ul>
+            <li><strong>Near-Owner Devices Ignored:</strong> iPhones, AirPods, and trackers near their owners do not trigger instant alerts.</li>
+            <li><strong>Separated &amp; Persistent Alerts:</strong> Alerts immediately for separated AirTags/SmartTags/FMDN/DULT tags, or if <em>any</em> tracker stays near you for <strong>10+ minutes across 8+ checks</strong> (<code>FOLLOW!</code>).</li>
+            <li><strong>Trust This Tracker (Up to 4):</strong> If an alert belongs to your own AirTag or spare keys, click <strong>Trust This Tracker</strong> on the red alert banner above to save it permanently on your tag so it stops alerting you.</li>
+          </ul>
+        </div>
+
+        <div class="mech-card">
+          <h4>Status LED Flashes, QR Cards &amp; Battery Saver</h4>
+          <ul>
+            <li><strong>Quick Flashes:</strong> Brief 25 ms <strong>Blue</strong> flash when spotting a brand-new nearby device (10s cooldown), or <strong>Magenta</strong> flash when starting a cat Playdate.</li>
+            <li><strong>Heartbeat Blink (30s or 10s):</strong> <strong>Green</strong> = healthy, <strong>Yellow</strong> = crowd/temp warning, <strong>Red</strong> = tracker/low need, <strong>Cyan</strong> = connected here.</li>
+            <li><strong>QR Code Generator &amp; Photo Saver:</strong> Create crisp, high-contrast scannable QR codes (Wi-Fi, website link, or contact text) straight onto the E-Ink screen, where Photo &amp; Slideshow modes pause scanning to maximize battery life.</li>
+          </ul>
         </div>
       </div>
+    </section>
+
+    <!-- BLE ACTIVITY CONSOLE (AT THE VERY BOTTOM OF THE PAGE) -->
+    <section class="card" id="consoleSection">
+      <div class="card-header" style="margin-bottom:10px;padding-bottom:8px;">
+        <div>
+          <div class="card-title">BLE Activity Console</div>
+          <div class="card-sub">Live command confirmations, upload progress &amp; tag events</div>
+        </div>
+        <button type="button" class="btn-sm" onclick="clearLog()">Clear Log</button>
+      </div>
+      <div id="logBox" class="log-box">Ready. Connect your Hanshow Stellar tag to view live stats or upload photos.</div>
     </section>
   </main>
 
@@ -1245,6 +1557,83 @@
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" onclick="closeConfirmModal()">Cancel</button>
         <button type="button" id="confirmOkBtn" class="btn-red">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Code Generator Modal -->
+  <div id="qrModal" class="modal-backdrop" onclick="if (event.target === this) closeQrModal()">
+    <div class="modal-card" style="max-width:480px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-size:1.06rem;">QR Code Studio (250×122 E-Ink)</h3>
+        <button type="button" class="btn-sm" style="min-height:36px;padding:4px 10px;" onclick="closeQrModal()">Close</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="form-grid">
+          <div class="field">
+            <label for="qrPresetType">Quick Format</label>
+            <select id="qrPresetType" onchange="onQrPresetTypeChange()">
+              <option value="url" selected>Website / URL</option>
+              <option value="text">Plain Text</option>
+              <option value="wifi">Wi-Fi Share Card</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="qrEccSelect">Error Correction</label>
+            <select id="qrEccSelect" onchange="updateQrModalPreview()">
+              <option value="M" selected>M — Standard (Sharp)</option>
+              <option value="L">L — Higher Capacity</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="qrFieldsUrl" class="field">
+          <label for="qrContentInput">URL or Text to Encode (max ~120 chars)</label>
+          <input type="text" id="qrContentInput" maxlength="130" value="https://example.com" placeholder="https://your-link.com or contact info" oninput="updateQrModalPreview()" />
+        </div>
+
+        <div id="qrFieldsWifi" style="display:none;" class="form-grid">
+          <div class="field">
+            <label for="qrWifiSsid">Wi-Fi Name (SSID)</label>
+            <input type="text" id="qrWifiSsid" maxlength="32" placeholder="HomeWiFi" oninput="updateQrModalPreview()" />
+          </div>
+          <div class="field">
+            <label for="qrWifiPass">Wi-Fi Password</label>
+            <input type="text" id="qrWifiPass" maxlength="63" placeholder="Password (blank = Open)" oninput="updateQrModalPreview()" />
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="qrLabelInput">Side Label / Caption (optional)</label>
+            <input type="text" id="qrLabelInput" maxlength="22" placeholder="SCAN ME!" value="SCAN ME!" oninput="updateQrModalPreview()" />
+          </div>
+          <div class="field">
+            <label for="qrAccentSelect">Accent Style</label>
+            <select id="qrAccentSelect" onchange="updateQrModalPreview()">
+              <option value="red" selected>Red Frame + Crisp B/W</option>
+              <option value="bw">Pure Black &amp; White</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="epd-bezel" style="padding:10px;border-radius:10px;">
+          <div class="epd-screen-frame" style="max-width:340px;">
+            <canvas id="qrModalCanvas" width="250" height="122" style="width:100%;height:auto;display:block;image-rendering:pixelated;"></canvas>
+          </div>
+          <div class="epd-bezel-meta" style="max-width:340px;">
+            <span id="qrStatusMeta">Version 2 (25×25)</span>
+            <span>Exact pixel quiet zone</span>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:4px;">
+          <button type="button" class="btn-sm" onclick="copyQrToNfc()">Also Copy to NFC Writer</button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" onclick="closeQrModal()">Cancel</button>
+            <button type="button" class="btn-primary" onclick="applyQrToPreview()">Render to Preview</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1272,7 +1661,7 @@
     let sourceRotation = 0;
     let sourceInverted = false;
     let photoDurationSec = 0;
-    let slides = []; // { id, name, thumbUrl, bwBytes, redBytes, duration, slotSynced }
+    let slides = [];
     let confirmCallback = null;
     let pendingEpdNotifyResolver = null;
 
@@ -1284,6 +1673,14 @@
     const STAGE_NAMES = ['Kitten', 'Cat', 'Cyber Cat'];
     const MODE_NAMES = ['Tamagotchi', 'Tamagotchi', 'Photo Mode', 'Slideshow'];
     const MOOD_NAMES = ['Happy', 'Sniffing RF', 'Sleeping', 'Stressed', 'Hungry', 'Chilly', 'Too Warm', 'Tracker Alert'];
+    const ENV_NAMES = ['Quiet Room', 'Cozy Home', 'Cafe / Desk', 'City Rush', 'Outdoors'];
+
+    let lastActiveTrackerMacBytes = null;
+    let lastRadarState = {
+      active: 0, ttype: 0, trssi: -100, tflags: 0, macStr: '',
+      envProfile: 0, repeatPct: 0, playdateActive: 0, friendStage: 0,
+      playdateRssi: -100, playdatesTotal: 0, trustedCount: 0
+    };
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -1365,11 +1762,11 @@
         await rxtxChar.startNotifications();
         rxtxChar.addEventListener('characteristicvaluechanged', onRxTxNotify);
       } catch (e) {
-        addLog('RxTx notifications unavailable: ' + e.message);
+        addLog('Telemetry channel unavailable: ' + e.message);
       }
 
       setConnectionUi(true, bleDevice.name || 'Connected');
-      addLog('Connected. Syncing live Tamagotchi telemetry...');
+      addLog('Connected. Syncing live pet & radar telemetry...');
       showToast('Tag connected');
       await queryTelemetry();
     }
@@ -1392,15 +1789,19 @@
       if (bytes.length >= 2) {
         const op = bytes[0];
         if (op === 0x11) {
-          addLog(`Flash slot ${bytes[1]} save ${bytes[2] ? 'OK' : 'FAILED'}`);
+          addLog(`Saved photo slot ${bytes[1]}: ${bytes[2] ? 'OK' : 'FAILED'}`);
         } else if (op === 0x12) {
-          addLog(`Flash slot ${bytes[1]} display ${bytes[2] ? 'OK' : 'EMPTY'}`);
+          addLog(`Display saved slot ${bytes[1]}: ${bytes[2] ? 'OK' : 'EMPTY'}`);
         } else if (op === 0x13) {
           addLog(`Slideshow ${bytes[1] ? 'started' : 'failed'} (${bytes[2] || 0} slides)`);
         } else if (op === 0x14) {
           addLog('Returned to main Tamagotchi screen.');
         } else if (op === 0x05) {
           addLog('Active Photo Mode timer updated.');
+        } else if (op === 0x20) {
+          addLog(`NFC raw write (${bytes[2] || 0} B): ${bytes[1] ? 'OK' : 'FAILED'}`);
+        } else if (op === 0x21) {
+          addLog(`NFC tag write: ${bytes[1] ? 'OK' : 'FAILED'}`);
         }
       }
     }
@@ -1479,9 +1880,11 @@
           const stalking = Number(banner.dataset.stalking || 0);
           document.getElementById('trackerAlertTitle').textContent =
             stalking > 0 ? 'PERSISTENT FOLLOWING TRACKER ALERT' : 'SEPARATED TRACKER DETECTED NEARBY';
+          const macHint = lastRadarState.macStr ? ` (${lastRadarState.macStr})` : '';
           document.getElementById('trackerAlertDetail').textContent =
-            `${decodeTrackerTypes(trkMask)} — ${stalking > 0 ? 'seen persistently following >=10m / >=8 windows' : 'advertising separated-from-owner status'}`;
+            `${decodeTrackerTypes(trkMask)}${macHint} — ${stalking > 0 ? 'seen following consistently across 10+ minutes' : 'advertising separated-from-owner status'}`;
           document.getElementById('trackerAlertMeta').textContent = `${trkCount} tag(s) · ${trkRssi} dBm`;
+          document.getElementById('trustTrackerBtn').style.display = lastActiveTrackerMacBytes ? 'inline-flex' : 'none';
         } else {
           banner.classList.remove('active');
         }
@@ -1519,9 +1922,12 @@
         actEl.dataset.nfc = nfc;
         updateActivityLine();
 
+        const footEl = document.getElementById('telTrackerFoot');
+        footEl.dataset.stalking = stalking;
+        footEl.dataset.persistMon = persistMon;
+        footEl.dataset.totalAlerts = totalAlerts;
         document.getElementById('trackerAlertBanner').dataset.stalking = stalking;
-        document.getElementById('telTrackerFoot').textContent =
-          `Following alerts: ${stalking} · Monitored nearby trackers: ${persistMon} · Lifetime alerts: ${totalAlerts}`;
+        updateTrackerFooter();
       } else if (d[0] === 0xCA && d.length >= 2) {
         let name = '';
         for (let i = 1; i < d.length; i++) {
@@ -1533,7 +1939,96 @@
           petBox.dataset.name = name;
           petBox.textContent = `${name} (${petBox.dataset.stage || 'Kitten'})`;
         }
+      } else if (d[0] === 0xCB && d.length >= 20) {
+        const active = d[1];
+        const ttype = d[2];
+        const trssi = signedByte(d[3]);
+        const tflags = d[4];
+        const rawMac = Array.from(d.slice(5, 11));
+        const macStr = [...rawMac].reverse().map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(':');
+        const envProfile = d[11];
+        const repeatPct = d[12];
+        const playdateActive = d[13];
+        const friendStage = d[14];
+        const playdateRssi = signedByte(d[15]);
+        const playdatesTotal = (d[16] << 8) | d[17];
+        const trustedCount = d[18];
+
+        lastActiveTrackerMacBytes = active ? rawMac : null;
+        lastRadarState = {
+          active, ttype, trssi, tflags, macStr,
+          envProfile, repeatPct, playdateActive, friendStage,
+          playdateRssi, playdatesTotal, trustedCount
+        };
+
+        const envLabel = ENV_NAMES[envProfile] || 'Quiet Room';
+        document.getElementById('telEnv').textContent = `${envLabel} (${repeatPct}%)`;
+
+        const friendStageName = STAGE_NAMES[friendStage] || 'Cat';
+        document.getElementById('telPlaydate').textContent =
+          playdateActive ? `Active (${friendStageName})` : `${playdatesTotal} total`;
+
+        const playLine = document.getElementById('playdateStatusLine');
+        if (playdateActive) {
+          playLine.style.display = 'block';
+          playLine.textContent = `Playdate in progress! Another ${friendStageName} tag is nearby (${playdateRssi} dBm) · Total playdates: ${playdatesTotal}`;
+        } else {
+          playLine.style.display = 'none';
+        }
+
+        const banner = document.getElementById('trackerAlertBanner');
+        if (banner.classList.contains('active')) {
+          document.getElementById('trustTrackerBtn').style.display = active ? 'inline-flex' : 'none';
+          if (active) {
+            const stalking = (tflags & 0x02) ? 1 : Number(banner.dataset.stalking || 0);
+            document.getElementById('trackerAlertDetail').textContent =
+              `${decodeTrackerTypes(ttype)} (${macStr}) — ${stalking ? 'seen following consistently across 10+ minutes' : 'advertising separated-from-owner status'}`;
+          }
+        }
+        updateTrackerFooter();
       }
+    }
+
+    function updateTrackerFooter() {
+      const footEl = document.getElementById('telTrackerFoot');
+      const stalking = footEl.dataset.stalking ?? '--';
+      const persistMon = footEl.dataset.persistMon ?? '--';
+      const totalAlerts = footEl.dataset.totalAlerts ?? '--';
+      const trusted = lastRadarState.trustedCount ?? '--';
+      footEl.textContent =
+        `Following alerts: ${stalking} · Monitored: ${persistMon} · Trusted: ${trusted}/4 · Alerts: ${totalAlerts}`;
+    }
+
+    async function trustActiveTracker() {
+      if (!lastActiveTrackerMacBytes || lastActiveTrackerMacBytes.length !== 6) {
+        return showToast('No active tracker MAC available yet');
+      }
+      const label = lastRadarState.macStr || 'tracker';
+      confirmAction(
+        'Trust This Tracker?',
+        `Save ${label} to your tag's trusted list (max 4)? Future scans will silence alerts from this tracker.`,
+        async () => {
+          if (await sendRxTxBytes([0xCF, ...lastActiveTrackerMacBytes])) {
+            addLog(`Trusted tracker MAC ${label} (0xCF).`);
+            showToast(`Trusted ${label}`);
+            await queryTelemetry();
+          }
+        }
+      );
+    }
+
+    async function resetTrustedTrackers() {
+      confirmAction(
+        'Reset Trusted Trackers?',
+        'Clear all saved trusted tracker MAC addresses from your tag?',
+        async () => {
+          if (await sendRxTxHex('ce')) {
+            addLog('Cleared trusted tracker whitelist (0xCE).');
+            showToast('Trusted trackers cleared');
+            await queryTelemetry();
+          }
+        }
+      );
     }
 
     function updateBattDisplay() {
@@ -1563,7 +2058,7 @@
     async function sendRxTxBytes(bytes) {
       if (!rxtxChar) {
         showToast('Connect your tag first');
-        addLog('Cannot send RxTx command: tag not connected.');
+        addLog('Command skipped: connect your tag first.');
         return false;
       }
       await rxtxChar.writeValueWithResponse(new Uint8Array(bytes));
@@ -1573,16 +2068,16 @@
     async function sendRxTxHex(hex) {
       try {
         const ok = await sendRxTxBytes(hexToBytes(hex));
-        if (ok) addLog(`RxTx -> 0x${hex.toUpperCase()}`);
+        if (ok) addLog(`Sent command 0x${hex.toUpperCase()}`);
       } catch (e) {
-        addLog('RxTx write failed: ' + e.message);
+        addLog('Command failed: ' + e.message);
       }
     }
 
     async function sendEpdBytes(bytes) {
       if (!epdChar) {
         showToast('Connect your tag first');
-        addLog('Cannot send EPD command: tag not connected.');
+        addLog('Upload skipped: connect your tag first.');
         return false;
       }
       await epdChar.writeValueWithResponse(new Uint8Array(bytes));
@@ -1595,7 +2090,7 @@
 
     async function forceScreenRefresh() {
       await sendRxTxHex('e2');
-      showToast('Full EPD refresh queued');
+      showToast('Screen redraw requested');
     }
 
     async function returnToTamagotchi() {
@@ -1612,7 +2107,7 @@
         await queryTelemetry();
         showToast('Returning to Tamagotchi screen');
       } catch (e) {
-        addLog('Failed to return to Tamagotchi: ' + e.message);
+        addLog('Return command failed: ' + e.message);
       }
     }
 
@@ -1626,7 +2121,7 @@
         year: date.getFullYear(),
         month: date.getMonth() + 1,
         day: date.getDate(),
-        week: date.getDay(), // 0=Sun .. 6=Sat matches epd.c dow_names[7]
+        week: date.getDay(),
         hours: date.getHours(),
         mins: date.getMinutes()
       };
@@ -1643,9 +2138,9 @@
       try {
         if (await sendRxTxBytes(hexToBytes(hex))) {
           await sendRxTxHex('e2');
-          const dow = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][t.week];
-          const label = `${String(t.hours).padStart(2,'0')}:${String(t.mins).padStart(2,'0')} ${dow} ${String(t.day).padStart(2,'0')}-${String(t.month).padStart(2,'0')}-${t.year}`;
-          addLog(`Synced RTC: ${label}`);
+          const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][t.week];
+          const label = `${String(t.hours).padStart(2, '0')}:${String(t.mins).padStart(2, '0')} ${dow} ${String(t.day).padStart(2, '0')}-${String(t.month).padStart(2, '0')}-${t.year}`;
+          addLog(`Synced time & date: ${label}`);
           showToast(`Synced ${label}`);
         }
       } catch (e) {
@@ -1659,13 +2154,13 @@
       const bytes = [0xC2, raw.length];
       for (let i = 0; i < raw.length; i++) bytes.push(raw.charCodeAt(i) & 0x7F);
       await sendRxTxBytes(bytes);
-      showToast(`Name set to ${raw}`);
+      showToast(`Name updated to ${raw}`);
     }
 
     async function saveLedMode() {
       const val = parseInt(document.getElementById('ledModeSelect').value, 10) & 0xFF;
       await sendRxTxBytes([0xC3, val]);
-      showToast('LED mode updated');
+      showToast('LED preference saved');
     }
 
     async function saveCrowdLimit() {
@@ -1674,7 +2169,7 @@
       if (val > 255) val = 255;
       document.getElementById('crowdLimitInput').value = val;
       await sendRxTxBytes([0xC4, val]);
-      showToast(`Crowd limit set to ${val}`);
+      showToast(`Crowd limit saved (${val})`);
     }
 
     async function saveRefreshInterval() {
@@ -1683,11 +2178,11 @@
       if (val > 120) val = 120;
       document.getElementById('fullRefreshInput').value = val;
       await sendRxTxBytes([0xC5, val]);
-      showToast(`Full refresh set to every ${val} min`);
+      showToast(`Full clean every ${val} min`);
     }
 
     // =========================================================================
-    // Image Studio, Adjustments, 250x122 -> 250x128 Packing
+    // Image Studio & Crisp Sample BWR Cat Artwork (Strictly inside 250x122)
     // =========================================================================
     function handleImageUpload(file) {
       if (!file) return;
@@ -1762,7 +2257,6 @@
       }
       previewCtx.restore();
 
-      // Apply brightness, contrast, invert cleanly before dithering
       const bright = parseInt(document.getElementById('brightnessRange').value, 10) || 0;
       const contrast = parseInt(document.getElementById('contrastRange').value, 10) || 0;
       const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
@@ -1797,22 +2291,579 @@
 
     function drawSampleCatCard() {
       sourceImage = null;
-      previewCtx.fillStyle = '#ffffff';
-      previewCtx.fillRect(0, 0, EPD_W, EPD_H);
-      previewCtx.strokeStyle = '#000000';
-      previewCtx.lineWidth = 2;
-      previewCtx.strokeRect(4, 4, EPD_W - 8, EPD_H - 8);
-      previewCtx.fillStyle = '#ff0000';
-      previewCtx.fillRect(12, 12, EPD_W - 24, 24);
-      previewCtx.fillStyle = '#ffffff';
-      previewCtx.font = 'bold 14px monospace';
-      previewCtx.fillText('HANSHOW STELLAR 250x122', 24, 29);
-      previewCtx.fillStyle = '#000000';
-      previewCtx.font = 'bold 18px sans-serif';
-      previewCtx.fillText('Ready for Photo & Slideshow', 16, 66);
-      previewCtx.font = '12px monospace';
-      previewCtx.fillText('RF Radar Active · 3-Color E-Ink', 16, 94);
+      const ctx = previewCtx;
+
+      // Pure white 250x122 e-paper base
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, EPD_W, EPD_H);
+
+      // Outer 2px crisp border (clean 4px margin)
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(4, 4, EPD_W - 8, EPD_H - 8);
+
+      // Just our 3-color sitting cat on the left (x=24..94, y=24..98)
+      // Head
+      ctx.fillStyle = '#000000';
+      ctx.beginPath();
+      ctx.arc(54, 48, 17, 0, Math.PI * 2);
+      ctx.fill();
+      // Pointed ears
+      ctx.beginPath();
+      ctx.moveTo(38, 42); ctx.lineTo(39, 25); ctx.lineTo(51, 35); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(70, 42); ctx.lineTo(69, 25); ctx.lineTo(57, 35); ctx.closePath(); ctx.fill();
+      // White inner ears
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(41, 38); ctx.lineTo(41.5, 29); ctx.lineTo(48, 35); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(67, 38); ctx.lineTo(66.5, 29); ctx.lineTo(60, 35); ctx.closePath(); ctx.fill();
+
+      // Happy eyes
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(45, 44, 5, 6);
+      ctx.fillRect(58, 44, 5, 6);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(47, 46, 2, 3);
+      ctx.fillRect(60, 46, 2, 3);
+
+      // Whiskers
+      ctx.fillRect(30, 49, 8, 1.2);
+      ctx.fillRect(31, 52.5, 7, 1.2);
+      ctx.fillRect(70, 49, 8, 1.2);
+      ctx.fillRect(70, 52.5, 7, 1.2);
+
+      // Sitting Torso
+      ctx.beginPath();
+      ctx.moveTo(39, 64);
+      ctx.quadraticCurveTo(34, 98, 41, 98);
+      ctx.lineTo(69, 98);
+      ctx.quadraticCurveTo(73, 98, 69, 64);
+      ctx.closePath();
+      ctx.fill();
+
+      // Upright curled tail
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(69, 92);
+      ctx.quadraticCurveTo(88, 86, 84, 65);
+      ctx.stroke();
+
+      // Signature Vivid RED Nose & RED Scarf
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(52, 52, 4, 3);
+      ctx.fillRect(38, 60, 32, 7);
+      ctx.fillRect(57, 67, 7, 15);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(58, 80, 5, 1);
+
+      // Ground horizon beneath cat
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(20, 98, 70, 2);
+
+      // Clean centered copy on the right: ONLY "drop an image below or draw"
+      ctx.fillStyle = '#000000';
+      ctx.font = 'bold 14px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('Drop an image', 112, 52);
+      ctx.fillText('below or draw', 112, 72);
+      ctx.fillStyle = '#ff0000';
+      ctx.fillRect(112, 81, 48, 3);
+
       updatePixelStats();
+    }
+
+    // =========================================================================
+    // Pure-JS ISO-18004 QR Code Generator (Versions 1..6, Byte Mode, ECC L / M)
+    // =========================================================================
+    const QR_SPECS = {
+      1: { L: [19, 7, 1],   M: [16, 10, 1] },
+      2: { L: [34, 10, 1],  M: [28, 16, 1] },
+      3: { L: [55, 15, 1],  M: [44, 26, 1] },
+      4: { L: [80, 20, 1],  M: [64, 18, 2] },
+      5: { L: [108, 26, 1], M: [86, 24, 2] },
+      6: { L: [136, 18, 2], M: [108, 16, 4] }
+    };
+    const QR_ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34] };
+
+    const GF_EXP = new Uint8Array(512);
+    const GF_LOG = new Uint8Array(256);
+    (() => {
+      let x = 1;
+      for (let i = 0; i < 255; i++) {
+        GF_EXP[i] = x;
+        GF_LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11D;
+      }
+      for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+    })();
+
+    function gfMul(a, b) {
+      if (a === 0 || b === 0) return 0;
+      return GF_EXP[GF_LOG[a] + GF_LOG[b]];
+    }
+
+    function rsComputeEc(dataBytes, ecLen) {
+      let gen = [1];
+      for (let i = 0; i < ecLen; i++) {
+        const next = new Array(gen.length + 1).fill(0);
+        const factor = GF_EXP[i];
+        for (let j = 0; j < gen.length; j++) {
+          next[j] ^= gen[j];
+          next[j + 1] ^= gfMul(gen[j], factor);
+        }
+        gen = next;
+      }
+      const rem = new Uint8Array(ecLen);
+      for (let i = 0; i < dataBytes.length; i++) {
+        const lead = dataBytes[i] ^ rem[0];
+        for (let j = 0; j < ecLen - 1; j++) rem[j] = rem[j + 1];
+        rem[ecLen - 1] = 0;
+        if (lead !== 0) {
+          for (let j = 0; j < ecLen; j++) {
+            rem[j] ^= gfMul(gen[j + 1], lead);
+          }
+        }
+      }
+      return rem;
+    }
+
+    function qrMaskBit(mask, r, c) {
+      switch (mask) {
+        case 0: return ((r + c) & 1) === 0;
+        case 1: return (r & 1) === 0;
+        case 2: return (c % 3) === 0;
+        case 3: return ((r + c) % 3) === 0;
+        case 4: return (((r >> 1) + Math.floor(c / 3)) & 1) === 0;
+        case 5: return ((r * c) % 2 + (r * c) % 3) === 0;
+        case 6: return ((((r * c) % 2) + ((r * c) % 3)) & 1) === 0;
+        case 7: return ((((r + c) % 2) + ((r * c) % 3)) & 1) === 0;
+        default: return false;
+      }
+    }
+
+    function qrFormatWord(eccLevel, mask) {
+      const ecBits = (eccLevel === 'L') ? 1 : 0; // L=01, M=00
+      const data5 = (ecBits << 3) | (mask & 7);
+      let rem = data5 << 10;
+      for (let i = 14; i >= 10; i--) {
+        if ((rem >>> i) & 1) rem ^= (0x537 << (i - 10));
+      }
+      return ((data5 << 10) | rem) ^ 0x5412;
+    }
+
+    function qrPenaltyScore(grid, size) {
+      let score = 0;
+      // N1: 5+ consecutive same-color modules in rows & cols
+      for (let r = 0; r < size; r++) {
+        let runCol = grid[r][0], runLen = 1;
+        for (let c = 1; c < size; c++) {
+          if (grid[r][c] === runCol) {
+            runLen++;
+            if (runLen === 5) score += 3;
+            else if (runLen > 5) score += 1;
+          } else {
+            runCol = grid[r][c];
+            runLen = 1;
+          }
+        }
+      }
+      for (let c = 0; c < size; c++) {
+        let runCol = grid[0][c], runLen = 1;
+        for (let r = 1; r < size; r++) {
+          if (grid[r][c] === runCol) {
+            runLen++;
+            if (runLen === 5) score += 3;
+            else if (runLen > 5) score += 1;
+          } else {
+            runCol = grid[r][c];
+            runLen = 1;
+          }
+        }
+      }
+      // N2: 2x2 blocks of same color
+      for (let r = 0; r < size - 1; r++) {
+        for (let c = 0; c < size - 1; c++) {
+          const v = grid[r][c];
+          if (v === grid[r][c + 1] && v === grid[r + 1][c] && v === grid[r + 1][c + 1]) {
+            score += 3;
+          }
+        }
+      }
+      // N3: finder-like 1:1:3:1:1 with 4 light modules on either side
+      const patA = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0];
+      const patB = [0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1];
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c <= size - 11; c++) {
+          let mA = true, mB = true;
+          for (let k = 0; k < 11; k++) {
+            const v = grid[r][c + k] ? 1 : 0;
+            if (v !== patA[k]) mA = false;
+            if (v !== patB[k]) mB = false;
+          }
+          if (mA || mB) score += 40;
+        }
+      }
+      for (let c = 0; c < size; c++) {
+        for (let r = 0; r <= size - 11; r++) {
+          let mA = true, mB = true;
+          for (let k = 0; k < 11; k++) {
+            const v = grid[r + k][c] ? 1 : 0;
+            if (v !== patA[k]) mA = false;
+            if (v !== patB[k]) mB = false;
+          }
+          if (mA || mB) score += 40;
+        }
+      }
+      // N4: dark ratio balance
+      let dark = 0;
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) if (grid[r][c]) dark++;
+      }
+      const pct = (dark * 100) / (size * size);
+      const steps = Math.floor(Math.abs(pct - 50) / 5);
+      score += steps * 10;
+      return score;
+    }
+
+    function encodeQrMatrix(text, eccLevel = 'M') {
+      const payload = new TextEncoder().encode(text);
+      let chosenVer = 0;
+      for (let v = 1; v <= 6; v++) {
+        const cap = QR_SPECS[v][eccLevel][0];
+        if (payload.length + 2 <= cap) {
+          chosenVer = v;
+          break;
+        }
+      }
+      if (!chosenVer) {
+        return { error: `Text too long (${payload.length} B; max ${QR_SPECS[6][eccLevel][0] - 2} B for ECC ${eccLevel})` };
+      }
+
+      const [dataTotal, ecPerBlk, numBlocks] = QR_SPECS[chosenVer][eccLevel];
+      const bitStream = [];
+      const pushBits = (val, n) => {
+        for (let i = n - 1; i >= 0; i--) bitStream.push((val >>> i) & 1);
+      };
+      // Byte mode (0100) + 8-bit length (valid Versions 1..9)
+      pushBits(0b0100, 4);
+      pushBits(payload.length, 8);
+      for (let i = 0; i < payload.length; i++) pushBits(payload[i], 8);
+      // Up to 4 terminator zero bits
+      const maxDataBits = dataTotal * 8;
+      for (let i = 0; i < 4 && bitStream.length < maxDataBits; i++) bitStream.push(0);
+      while (bitStream.length % 8 !== 0) bitStream.push(0);
+
+      const dataBytes = [];
+      for (let i = 0; i < bitStream.length; i += 8) {
+        let b = 0;
+        for (let j = 0; j < 8; j++) b = (b << 1) | bitStream[i + j];
+        dataBytes.push(b);
+      }
+      let padToggle = 0;
+      while (dataBytes.length < dataTotal) {
+        dataBytes.push(padToggle ? 0x11 : 0xEC);
+        padToggle ^= 1;
+      }
+
+      // Split into blocks & compute Reed-Solomon EC codewords
+      const blkDataSize = Math.floor(dataTotal / numBlocks);
+      const dataBlocks = [];
+      const ecBlocks = [];
+      let off = 0;
+      for (let b = 0; b < numBlocks; b++) {
+        const slice = dataBytes.slice(off, off + blkDataSize);
+        off += blkDataSize;
+        dataBlocks.push(slice);
+        ecBlocks.push(rsComputeEc(slice, ecPerBlk));
+      }
+
+      // Interleave data + EC codewords
+      const finalBytes = [];
+      for (let i = 0; i < blkDataSize; i++) {
+        for (let b = 0; b < numBlocks; b++) finalBytes.push(dataBlocks[b][i]);
+      }
+      for (let i = 0; i < ecPerBlk; i++) {
+        for (let b = 0; b < numBlocks; b++) finalBytes.push(ecBlocks[b][i]);
+      }
+
+      const size = 17 + 4 * chosenVer;
+      const base = Array.from({ length: size }, () => Array(size).fill(false));
+      const isFunc = Array.from({ length: size }, () => Array(size).fill(false));
+
+      const setFunc = (r, c, dark) => {
+        if (r >= 0 && r < size && c >= 0 && c < size) {
+          base[r][c] = !!dark;
+          isFunc[r][c] = true;
+        }
+      };
+
+      const drawFinder = (r0, c0) => {
+        for (let dr = -1; dr <= 7; dr++) {
+          for (let dc = -1; dc <= 7; dc++) {
+            const rr = r0 + dr, cc = c0 + dc;
+            if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+            const inside = (dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6);
+            const dark = inside && (
+              dr === 0 || dr === 6 || dc === 0 || dc === 6 ||
+              (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)
+            );
+            setFunc(rr, cc, dark);
+          }
+        }
+      };
+      drawFinder(0, 0);
+      drawFinder(0, size - 7);
+      drawFinder(size - 7, 0);
+
+      // Alignment patterns (Ver >= 2)
+      const alignPos = QR_ALIGN[chosenVer];
+      for (const ar of alignPos) {
+        for (const ac of alignPos) {
+          if (isFunc[ar][ac]) continue;
+          for (let dr = -2; dr <= 2; dr++) {
+            for (let dc = -2; dc <= 2; dc++) {
+              const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+              setFunc(ar + dr, ac + dc, dark);
+            }
+          }
+        }
+      }
+
+      // Timing patterns
+      for (let i = 8; i <= size - 9; i++) {
+        const dark = (i % 2) === 0;
+        if (!isFunc[6][i]) setFunc(6, i, dark);
+        if (!isFunc[i][6]) setFunc(i, 6, dark);
+      }
+
+      // Dark module & reserve Format Information slots
+      setFunc(4 * chosenVer + 9, 8, true);
+      for (let i = 0; i <= 8; i++) {
+        if (!isFunc[8][i]) setFunc(8, i, false);
+        if (!isFunc[i][8]) setFunc(i, 8, false);
+      }
+      for (let i = 0; i < 7; i++) setFunc(size - 1 - i, 8, false);
+      for (let i = 0; i < 8; i++) setFunc(8, size - 8 + i, false);
+
+      // Zigzag placement of interleaved bits
+      const allBits = [];
+      for (const byte of finalBytes) {
+        for (let i = 7; i >= 0; i--) allBits.push((byte >>> i) & 1);
+      }
+      let bitIdx = 0;
+      let dir = -1;
+      for (let right = size - 1; right >= 1; right -= 2) {
+        if (right === 6) right--;
+        for (let step = 0; step < size; step++) {
+          const r = (dir === -1) ? (size - 1 - step) : step;
+          for (let dx = 0; dx < 2; dx++) {
+            const c = right - dx;
+            if (!isFunc[r][c]) {
+              base[r][c] = bitIdx < allBits.length ? (allBits[bitIdx++] === 1) : false;
+            }
+          }
+        }
+        dir = -dir;
+      }
+
+      // Evaluate all 8 mask patterns and choose lowest penalty score
+      let bestMask = 0;
+      let bestScore = Infinity;
+      let bestGrid = null;
+
+      for (let m = 0; m < 8; m++) {
+        const g = base.map((row, r) => row.map((val, c) => isFunc[r][c] ? val : (val !== qrMaskBit(m, r, c))));
+        const fmt = qrFormatWord(eccLevel, m);
+        // Apply Copy 1 (bits 14..0)
+        for (let i = 0; i < 6; i++) g[8][i] = ((fmt >>> (14 - i)) & 1) === 1;
+        g[8][7] = ((fmt >>> 8) & 1) === 1;
+        g[8][8] = ((fmt >>> 7) & 1) === 1;
+        g[7][8] = ((fmt >>> 6) & 1) === 1;
+        for (let i = 0; i < 6; i++) g[5 - i][8] = ((fmt >>> (5 - i)) & 1) === 1;
+        // Apply Copy 2 (bits 14..8 bottom-left, bits 7..0 top-right)
+        for (let i = 0; i < 7; i++) g[size - 1 - i][8] = ((fmt >>> (14 - i)) & 1) === 1;
+        for (let i = 0; i < 8; i++) g[8][size - 8 + i] = ((fmt >>> (7 - i)) & 1) === 1;
+
+        const sc = qrPenaltyScore(g, size);
+        if (sc < bestScore) {
+          bestScore = sc;
+          bestMask = m;
+          bestGrid = g;
+        }
+      }
+
+      return { version: chosenVer, size, mask: bestMask, grid: bestGrid };
+    }
+
+    function getQrPayloadString() {
+      const preset = document.getElementById('qrPresetType').value;
+      if (preset === 'wifi') {
+        const ssid = (document.getElementById('qrWifiSsid').value || '').trim();
+        const pass = (document.getElementById('qrWifiPass').value || '').trim();
+        if (!ssid) return { text: '', emptyMsg: 'Enter a Wi-Fi SSID' };
+        const esc = s => s.replace(/([\\;,:"])/g, '\\$1');
+        const text = pass
+          ? `WIFI:T:WPA;S:${esc(ssid)};P:${esc(pass)};;`
+          : `WIFI:T:nopass;S:${esc(ssid)};;`;
+        return { text, preset: 'wifi', ssid, pass };
+      }
+      const text = (document.getElementById('qrContentInput').value || '').trim();
+      return { text, preset, emptyMsg: 'Enter text or a URL' };
+    }
+
+    function renderQrToCanvasElement(targetCanvas) {
+      const { text, emptyMsg } = getQrPayloadString();
+      const ecc = document.getElementById('qrEccSelect').value;
+      const label = (document.getElementById('qrLabelInput').value || '').trim();
+      const accentRed = document.getElementById('qrAccentSelect').value === 'red';
+      const metaEl = document.getElementById('qrStatusMeta');
+
+      const ctx = targetCanvas.getContext('2d', { willReadFrequently: true });
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, EPD_W, EPD_H);
+
+      if (!text) {
+        if (metaEl) metaEl.textContent = emptyMsg || 'Enter content';
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold 12px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(emptyMsg || 'Enter content above', 24, 64);
+        return false;
+      }
+
+      const qr = encodeQrMatrix(text, ecc);
+      if (qr.error) {
+        if (metaEl) metaEl.textContent = qr.error;
+        ctx.fillStyle = '#ff0000';
+        ctx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(qr.error, 10, 64);
+        return false;
+      }
+
+      // Integer pixel module scaling with minimum 4-module white quiet zone
+      const modPx = Math.max(2, Math.floor((EPD_H - 4) / (qr.size + 8)));
+      const qrPx = qr.size * modPx;
+      const hasRightText = label.length > 0;
+      const originX = hasRightText
+        ? Math.max(4 * modPx, Math.round((130 - qrPx) / 2))
+        : Math.round((EPD_W - qrPx) / 2);
+      const originY = Math.round((EPD_H - qrPx) / 2);
+
+      // Subtle clean frame if red accent enabled (outside QR quiet zone!)
+      if (accentRed && hasRightText) {
+        ctx.fillStyle = '#ff0000';
+        ctx.fillRect(142, 18, 96, 22);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px "JetBrains Mono", monospace';
+        ctx.fillText(label.slice(0, 12), 148, 33);
+
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('Point phone', 142, 58);
+        ctx.fillText('camera at QR', 142, 74);
+
+        const shortUrl = text.replace(/^https?:\/\//i, '').slice(0, 17);
+        ctx.font = '9px "JetBrains Mono", monospace';
+        ctx.fillText(shortUrl, 142, 98);
+      } else if (accentRed) {
+        ctx.strokeStyle = '#ff0000';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(2, 2, EPD_W - 4, EPD_H - 4);
+      } else if (hasRightText) {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(142, 18, 96, 22);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px "JetBrains Mono", monospace';
+        ctx.fillText(label.slice(0, 12), 148, 33);
+
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('Point phone', 142, 58);
+        ctx.fillText('camera at QR', 142, 74);
+
+        const shortUrl = text.replace(/^https?:\/\//i, '').slice(0, 17);
+        ctx.font = '9px "JetBrains Mono", monospace';
+        ctx.fillText(shortUrl, 142, 98);
+      }
+
+      // Guarantee crisp white quiet zone >= 4 modules around QR
+      const qz = 4 * modPx;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(originX - qz, originY - qz, qrPx + qz * 2, qrPx + qz * 2);
+
+      // Draw exact black modules
+      ctx.fillStyle = '#000000';
+      for (let r = 0; r < qr.size; r++) {
+        for (let c = 0; c < qr.size; c++) {
+          if (qr.grid[r][c]) {
+            ctx.fillRect(originX + c * modPx, originY + r * modPx, modPx, modPx);
+          }
+        }
+      }
+
+      if (metaEl) metaEl.textContent = `V${qr.version} (${qr.size}×${qr.size}) · ${modPx}px/mod`;
+      return qr;
+    }
+
+    function openQrModal() {
+      document.getElementById('qrModal').classList.add('show');
+      updateQrModalPreview();
+    }
+
+    function closeQrModal() {
+      document.getElementById('qrModal').classList.remove('show');
+    }
+
+    function onQrPresetTypeChange() {
+      const preset = document.getElementById('qrPresetType').value;
+      document.getElementById('qrFieldsUrl').style.display = (preset === 'wifi') ? 'none' : 'block';
+      document.getElementById('qrFieldsWifi').style.display = (preset === 'wifi') ? 'grid' : 'none';
+      if (preset === 'wifi') {
+        document.getElementById('qrLabelInput').value = 'JOIN WI-FI';
+      } else if (preset === 'url' && document.getElementById('qrLabelInput').value === 'JOIN WI-FI') {
+        document.getElementById('qrLabelInput').value = 'SCAN ME!';
+      }
+      updateQrModalPreview();
+    }
+
+    function updateQrModalPreview() {
+      renderQrToCanvasElement(document.getElementById('qrModalCanvas'));
+    }
+
+    function applyQrToPreview() {
+      sourceImage = null;
+      const ok = renderQrToCanvasElement(previewCanvas);
+      if (!ok) return showToast('Check QR input first');
+      updatePixelStats();
+      closeQrModal();
+      showToast('QR code rendered to preview');
+    }
+
+    function copyQrToNfc() {
+      const info = getQrPayloadString();
+      if (!info.text) return showToast('Enter QR content first');
+      const kindEl = document.getElementById('nfcKind');
+      if (info.preset === 'wifi') {
+        kindEl.value = 'wifi';
+        onNfcKindChange();
+        document.getElementById('nfcVal1').value = info.ssid;
+        document.getElementById('nfcVal2').value = info.pass ? 'wpa' : 'open';
+        document.getElementById('nfcVal3').value = info.pass;
+      } else if (/^https?:\/\//i.test(info.text)) {
+        kindEl.value = 'link';
+        onNfcKindChange();
+        document.getElementById('nfcVal1').value = info.text;
+      } else {
+        kindEl.value = 'text';
+        onNfcKindChange();
+        document.getElementById('nfcVal1').value = info.text.slice(0, 200);
+      }
+      updateNfcPreview();
+      showToast('Copied to NFC Writer below');
     }
 
     function updatePixelStats() {
@@ -1869,12 +2920,12 @@
     }
 
     async function sendPlaneChunks(bwBytes, redBytes, progressPrefix) {
-      await sendEpdBytes([0x00, 0xFF, 0x00]); // Init BW=white, RED=clear
+      await sendEpdBytes([0x00, 0xFF, 0x00]);
       const chunkSize = 240;
       const totalChunks = Math.ceil(bwBytes.length / chunkSize) * 2;
       let done = 0;
 
-      for (const [planeCode, arr, planeName] of [[0xFF, bwBytes, 'BW'], [0x00, redBytes, 'RED']]) {
+      for (const [planeCode, arr, planeName] of [[0xFF, bwBytes, 'B/W'], [0x00, redBytes, 'Red']]) {
         for (let off = 0; off < arr.length; off += chunkSize) {
           const slice = arr.slice(off, off + chunkSize);
           const pkt = new Uint8Array(4 + slice.length);
@@ -1896,14 +2947,14 @@
       isBusy = true;
       try {
         const { bwBytes, redBytes } = packCurrentCanvasToEpdPlanes();
-        setProgress(true, 2, 'Starting Photo upload...');
+        setProgress(true, 2, 'Starting photo upload...');
         await sendPlaneChunks(bwBytes, redBytes, 'Uploading frame');
         const dur = Math.max(0, parseInt(document.getElementById('photoCustomSec').value || '0', 10) || 0);
-        setProgress(true, 98, 'Refreshing E-Ink display...');
+        setProgress(true, 98, 'Refreshing E-Paper screen...');
         await sendEpdBytes([0x01, fullRefresh ? 0x01 : 0x00, ...u32be(dur)]);
         setProgress(true, 100, dur > 0 ? `Displayed (${dur}s timer)` : 'Displayed (Permanent)');
-        addLog(`Photo uploaded (${bwBytes.length}B x 2). Photo Mode duration: ${dur ? dur + 's' : 'Permanent'}.`);
-        showToast('Photo displayed on E-Ink');
+        addLog(`Photo uploaded (${dur ? dur + 's timer' : 'Permanent'}).`);
+        showToast('Photo displayed on tag');
         await queryTelemetry();
       } catch (e) {
         addLog('Photo upload failed: ' + e.message);
@@ -1922,7 +2973,7 @@
     }
 
     // =========================================================================
-    // Slideshow & Flash Slot Management
+    // Slideshow & Saved Photo Slots
     // =========================================================================
     function addCanvasToSlideshow() {
       if (slides.length >= 12) return showToast('Maximum 12 slides allowed');
@@ -2005,7 +3056,7 @@
       wrap.innerHTML = '';
       if (!slides.length) {
         wrap.innerHTML = `<div style="grid-column:1/-1;padding:18px;text-align:center;color:var(--ink-muted);font-size:0.85rem;border:1px dashed var(--border-strong);border-radius:8px;">
-          No slides in queue yet. Add the current canvas or import up to 12 images to build a slideshow.
+          No slides in queue yet. Add the current preview or import up to 12 images to start a slideshow.
         </div>`;
         return;
       }
@@ -2015,16 +3066,16 @@
         card.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;font-family:var(--font-mono);font-weight:700;">
             <span>SLOT ${idx} · ${s.name}</span>
-            <span style="color:${s.slotSynced ? 'var(--accent-green)' : 'var(--accent-amber)'};">${s.slotSynced ? 'IN FLASH' : 'PENDING'}</span>
+            <span style="color:${s.slotSynced ? 'var(--accent-green)' : 'var(--accent-amber)'};">${s.slotSynced ? 'SAVED' : 'PENDING'}</span>
           </div>
           <img class="slide-thumb" src="${s.thumbUrl}" alt="Slide ${idx}" />
           <div style="display:flex;align-items:center;gap:6px;">
             <label style="font-size:0.76rem;color:var(--ink-muted);">Duration (s):</label>
-            <input type="number" min="5" max="86400" value="${s.duration}" style="min-height:34px;font-family:var(--font-mono);" onchange="updateSlideDur(${idx}, this.value)" />
+            <input type="number" min="5" max="86400" value="${s.duration}" style="min-height:40px;font-family:var(--font-mono);" onchange="updateSlideDur(${idx}, this.value)" />
           </div>
           <div style="display:flex;gap:5px;justify-content:space-between;">
-            <button type="button" class="btn-sm" onclick="moveSlide(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
-            <button type="button" class="btn-sm" onclick="moveSlide(${idx}, 1)" ${idx === slides.length - 1 ? 'disabled' : ''}>↓</button>
+            <button type="button" class="btn-sm" onclick="moveSlide(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>Up</button>
+            <button type="button" class="btn-sm" onclick="moveSlide(${idx}, 1)" ${idx === slides.length - 1 ? 'disabled' : ''}>Down</button>
             <button type="button" class="btn-sm btn-soft-red" onclick="removeSlide(${idx})">Remove</button>
           </div>
         `;
@@ -2071,7 +3122,7 @@
         const chip = document.createElement('div');
         const isSaved = savedSlots.includes(i);
         chip.className = 'slot-chip' + (isSaved ? ' saved' : '');
-        chip.innerHTML = `<div>Slot ${i}</div><div style="font-size:0.66rem;color:var(--ink-muted);">${isSaved ? 'Saved' : 'Empty'}</div>`;
+        chip.innerHTML = `<div>Slot ${i}</div><div style="font-size:0.68rem;color:var(--ink-muted);">${isSaved ? 'Saved' : 'Empty'}</div>`;
         strip.appendChild(chip);
       }
     }
@@ -2108,7 +3159,7 @@
           cmd.push(...u16be(Math.max(5, slides[i].duration)));
         }
         await sendEpdBytes(cmd);
-        addLog(`Slideshow started: ${slides.length} slides, total time: ${totalSec ? totalSec + 's' : 'Loop forever'}.`);
+        addLog(`Slideshow started: ${slides.length} slides, total run time: ${totalSec ? totalSec + 's' : 'Loop forever'}.`);
         showToast('Slideshow running on tag');
         await queryTelemetry();
       } catch (e) {
@@ -2132,7 +3183,7 @@
         await sendEpdBytes([0x11, slot]);
         await waitAck;
         markSlotSavedLocal(slot, true);
-        showToast(`Saved current image to Slot ${slot}`);
+        showToast(`Saved preview to Slot ${slot}`);
       } catch (e) {
         addLog('Save slot failed: ' + e.message);
       } finally {
@@ -2146,18 +3197,390 @@
       const slot = parseInt(document.getElementById('directSlotIdx').value, 10);
       const dur = Math.max(0, parseInt(document.getElementById('photoCustomSec').value || '0', 10) || 0);
       await sendEpdBytes([0x12, slot, ...u32be(dur)]);
-      showToast(`Loading Flash Slot ${slot}`);
+      showToast(`Loading saved Slot ${slot}`);
       await queryTelemetry();
     }
 
     async function eraseDirectSlot() {
       if (!epdChar) return showToast('Connect your tag first');
       const slot = parseInt(document.getElementById('directSlotIdx').value, 10);
-      confirmAction(`Erase Flash Slot ${slot}?`, 'This permanently erases the stored BWR image in flash slot ' + slot + '.', async () => {
+      confirmAction(`Clear Saved Slot ${slot}?`, 'This erases the stored photo in slot ' + slot + '.', async () => {
         await sendEpdBytes([0x10, slot]);
         markSlotSavedLocal(slot, false);
-        showToast(`Erased Slot ${slot}`);
+        showToast(`Cleared Slot ${slot}`);
       });
+    }
+
+    // =========================================================================
+    // NFC Tag Writer (Easy Presets + Power User Raw Hex)
+    // =========================================================================
+    const NFC_TEXT_ENC = new TextEncoder();
+
+    function onNfcKindChange() {
+      const kind = document.getElementById('nfcKind').value;
+      const box = document.getElementById('nfcDynamicFields');
+
+      if (kind === 'link') {
+        box.innerHTML = `
+          <div class="field">
+            <label for="nfcVal1">Website URL</label>
+            <input type="text" id="nfcVal1" value="https://example.com" placeholder="https://your-link.com" oninput="updateNfcPreview()" />
+          </div>`;
+      } else if (kind === 'text') {
+        box.innerHTML = `
+          <div class="field">
+            <label for="nfcVal1">Note or Message (up to 200 characters)</label>
+            <input type="text" id="nfcVal1" maxlength="200" value="Hello! Tap me again anytime~" placeholder="Write a message or lost-tag contact note..." oninput="updateNfcPreview()" />
+          </div>`;
+      } else if (kind === 'phone') {
+        box.innerHTML = `
+          <div class="field">
+            <label for="nfcVal1">Phone Number</label>
+            <input type="text" id="nfcVal1" placeholder="+1 555 019 2834" oninput="updateNfcPreview()" />
+          </div>`;
+      } else if (kind === 'email') {
+        box.innerHTML = `
+          <div class="form-grid">
+            <div class="field">
+              <label for="nfcVal1">Recipient Email</label>
+              <input type="text" id="nfcVal1" placeholder="hello@example.com" oninput="updateNfcPreview()" />
+            </div>
+            <div class="field">
+              <label for="nfcVal2">Subject (optional)</label>
+              <input type="text" id="nfcVal2" placeholder="Found your tag!" oninput="updateNfcPreview()" />
+            </div>
+          </div>`;
+      } else if (kind === 'sms') {
+        box.innerHTML = `
+          <div class="form-grid">
+            <div class="field">
+              <label for="nfcVal1">Phone Number</label>
+              <input type="text" id="nfcVal1" placeholder="+1 555 019 2834" oninput="updateNfcPreview()" />
+            </div>
+            <div class="field">
+              <label for="nfcVal2">Pre-filled Message (optional)</label>
+              <input type="text" id="nfcVal2" placeholder="Hi!" oninput="updateNfcPreview()" />
+            </div>
+          </div>`;
+      } else if (kind === 'wifi') {
+        box.innerHTML = `
+          <div class="form-grid">
+            <div class="field">
+              <label for="nfcVal1">Wi-Fi Network Name (SSID)</label>
+              <input type="text" id="nfcVal1" maxlength="32" placeholder="HomeWiFi" oninput="updateNfcPreview()" />
+            </div>
+            <div class="field">
+              <label for="nfcVal2">Security</label>
+              <select id="nfcVal2" onchange="updateNfcPreview()">
+                <option value="wpa" selected>WPA / WPA2 / WPA3</option>
+                <option value="open">Open (No Password)</option>
+                <option value="wep">WEP (Legacy)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="nfcVal3">Wi-Fi Password</label>
+              <input type="text" id="nfcVal3" maxlength="63" placeholder="Password" oninput="updateNfcPreview()" />
+            </div>
+          </div>`;
+      } else if (kind === 'geo') {
+        box.innerHTML = `
+          <div class="form-grid">
+            <div class="field">
+              <label for="nfcVal1">Latitude</label>
+              <input type="text" id="nfcVal1" placeholder="48.8566" oninput="updateNfcPreview()" />
+            </div>
+            <div class="field">
+              <label for="nfcVal2">Longitude</label>
+              <input type="text" id="nfcVal2" placeholder="2.3522" oninput="updateNfcPreview()" />
+            </div>
+          </div>`;
+      }
+      updateNfcPreview();
+    }
+
+    function buildFriendlyNfcOperation() {
+      const kind = document.getElementById('nfcKind').value;
+      const v1 = (document.getElementById('nfcVal1')?.value || '').trim();
+      const v2 = (document.getElementById('nfcVal2')?.value || '').trim();
+      const v3 = (document.getElementById('nfcVal3')?.value || '').trim();
+
+      if (kind === 'link') {
+        if (!v1) return { error: 'Enter a website URL first.' };
+        let prefix = 0x04;
+        let rest = v1;
+        if (/^https:\/\/www\./i.test(v1)) { prefix = 0x02; rest = v1.slice(12); }
+        else if (/^http:\/\/www\./i.test(v1)) { prefix = 0x01; rest = v1.slice(11); }
+        else if (/^https:\/\//i.test(v1)) { prefix = 0x04; rest = v1.slice(8); }
+        else if (/^http:\/\//i.test(v1)) { prefix = 0x03; rest = v1.slice(7); }
+        else if (/^[a-z][a-z0-9+.-]*:/i.test(v1)) { prefix = 0x00; rest = v1; }
+        const data = NFC_TEXT_ENC.encode(rest);
+        if (data.length > 200) return { error: 'URL is too long (max 200 bytes).' };
+        const fullShown = ['','http://www.','https://www.','http://','https://'][prefix] || '';
+        return {
+          mode: 'ndef-uri',
+          packet: [0x21, 0x00, prefix, ...data],
+          summary: `Phones will open: ${fullShown}${rest}`,
+          sizeBytes: data.length + 7
+        };
+      }
+
+      if (kind === 'text') {
+        if (!v1) return { error: 'Enter a note or message first.' };
+        const data = NFC_TEXT_ENC.encode(v1);
+        if (data.length > 200) return { error: 'Note exceeds 200 UTF-8 bytes.' };
+        return {
+          mode: 'ndef-text',
+          packet: [0x21, 0x01, ...data],
+          summary: `Phones will display text: "${v1.slice(0, 64)}${v1.length > 64 ? '...' : ''}"`,
+          sizeBytes: data.length + 9
+        };
+      }
+
+      if (kind === 'phone') {
+        const clean = v1.replace(/[^\d+*#,]/g, '');
+        if (!clean) return { error: 'Enter a valid phone number.' };
+        const data = NFC_TEXT_ENC.encode(clean);
+        return {
+          mode: 'ndef-uri',
+          packet: [0x21, 0x00, 0x05, ...data],
+          summary: `Phones will dial: ${clean}`,
+          sizeBytes: data.length + 7
+        };
+      }
+
+      if (kind === 'email') {
+        if (!v1 || !v1.includes('@')) return { error: 'Enter a valid email address.' };
+        const uriBody = v2 ? `${v1}?subject=${encodeURIComponent(v2)}` : v1;
+        const data = NFC_TEXT_ENC.encode(uriBody);
+        if (data.length > 200) return { error: 'Email + subject exceeds 200 bytes.' };
+        return {
+          mode: 'ndef-uri',
+          packet: [0x21, 0x00, 0x06, ...data],
+          summary: `Phones will compose email to: ${v1}`,
+          sizeBytes: data.length + 7
+        };
+      }
+
+      if (kind === 'sms') {
+        const clean = v1.replace(/[^\d+]/g, '');
+        if (!clean) return { error: 'Enter a recipient phone number.' };
+        const smsStr = v2 ? `sms:${clean}?body=${encodeURIComponent(v2)}` : `sms:${clean}`;
+        const data = NFC_TEXT_ENC.encode(smsStr);
+        if (data.length > 200) return { error: 'SMS payload exceeds 200 bytes.' };
+        return {
+          mode: 'ndef-uri',
+          packet: [0x21, 0x00, 0x00, ...data],
+          summary: `Phones will draft SMS to ${clean}`,
+          sizeBytes: data.length + 7
+        };
+      }
+
+      if (kind === 'geo') {
+        const lat = parseFloat(v1);
+        const lon = parseFloat(v2);
+        if (isNaN(lat) || isNaN(lon)) return { error: 'Enter valid numeric Latitude and Longitude.' };
+        const data = NFC_TEXT_ENC.encode(`geo:${lat},${lon}`);
+        return {
+          mode: 'ndef-uri',
+          packet: [0x21, 0x00, 0x00, ...data],
+          summary: `Phones will open map at ${lat}, ${lon}`,
+          sizeBytes: data.length + 7
+        };
+      }
+
+      if (kind === 'wifi') {
+        if (!v1) return { error: 'Enter a Wi-Fi network name (SSID).' };
+        const ssid = NFC_TEXT_ENC.encode(v1);
+        const key = (v2 === 'open') ? new Uint8Array(0) : NFC_TEXT_ENC.encode(v3);
+        const authHi = 0x00, authLo = (v2 === 'open') ? 0x01 : (v2 === 'wep') ? 0x02 : 0x20;
+        const encHi = 0x00, encLo = (v2 === 'open') ? 0x01 : (v2 === 'wep') ? 0x02 : 0x08;
+
+        const inner = [
+          0x10, 0x26, 0x00, 0x01, 0x01,
+          0x10, 0x45, (ssid.length >> 8) & 0xFF, ssid.length & 0xFF, ...ssid,
+          0x10, 0x03, 0x00, 0x02, authHi, authLo,
+          0x10, 0x0F, 0x00, 0x02, encHi, encLo,
+          0x10, 0x27, (key.length >> 8) & 0xFF, key.length & 0xFF, ...key,
+          0x10, 0x20, 0x00, 0x06, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
+        ];
+        const wsc = [0x10, 0x0E, (inner.length >> 8) & 0xFF, inner.length & 0xFF, ...inner];
+        const mime = NFC_TEXT_ENC.encode('application/vnd.wfa.wsc');
+        if (wsc.length > 240) return { error: 'Wi-Fi SSID/password is too long.' };
+        const ndef = [0xD2, mime.length, wsc.length, ...mime, ...wsc];
+        const tlv = (ndef.length < 0xFF)
+          ? [0x03, ndef.length, ...ndef, 0xFE]
+          : [0x03, 0xFF, (ndef.length >> 8) & 0xFF, ndef.length & 0xFF, ...ndef, 0xFE];
+        const rawAt0C = [0xE1, 0x10, 0x6D, 0x00, ...tlv];
+        return {
+          mode: 'raw-at-0x0C',
+          rawOffset: 0x000C,
+          rawBytes: rawAt0C,
+          summary: `Android phones will join Wi-Fi "${v1}" (${v2.toUpperCase()})`,
+          sizeBytes: rawAt0C.length
+        };
+      }
+
+      return { error: 'Unknown NFC type.' };
+    }
+
+    function updateNfcPreview() {
+      const built = buildFriendlyNfcOperation();
+      const summaryEl = document.getElementById('nfcPreviewSummary');
+      const statsEl = document.getElementById('nfcSizeStats');
+      if (built.error) {
+        summaryEl.textContent = built.error;
+        statsEl.textContent = 'Check fields';
+      } else {
+        summaryEl.textContent = built.summary;
+        statsEl.textContent = `~${built.sizeBytes} / 1008 B`;
+      }
+    }
+
+    async function writeNfcRawChunks(startOff, bytesArr) {
+      const chunkSize = 128;
+      for (let off = 0; off < bytesArr.length; off += chunkSize) {
+        const slice = bytesArr.slice(off, off + chunkSize);
+        const addr = startOff + off;
+        const pkt = new Uint8Array(3 + slice.length);
+        pkt[0] = 0x20;
+        pkt[1] = (addr >>> 8) & 0xFF;
+        pkt[2] = addr & 0xFF;
+        pkt.set(slice, 3);
+        const waitAck = waitEpdNotify(4000);
+        await sendEpdBytes(pkt);
+        const ack = await waitAck;
+        if (ack && ack[0] === 0x20 && !ack[1]) {
+          throw new Error(`EEPROM write rejected at offset 0x${addr.toString(16)}`);
+        }
+      }
+    }
+
+    async function writeFriendlyNfc() {
+      if (!epdChar) return showToast('Connect your tag first');
+      if (isBusy) return showToast('BLE transfer busy');
+      const built = buildFriendlyNfcOperation();
+      if (built.error) return showToast(built.error);
+
+      isBusy = true;
+      try {
+        if (built.mode === 'raw-at-0x0C') {
+          await writeNfcRawChunks(built.rawOffset, built.rawBytes);
+          addLog(`Wrote NFC Wi-Fi configuration (${built.rawBytes.length} B).`);
+        } else {
+          const waitAck = waitEpdNotify(4000);
+          await sendEpdBytes(built.packet);
+          const ack = await waitAck;
+          if (ack && ack[0] === 0x21 && !ack[1]) {
+            throw new Error('Tag failed to save NDEF message');
+          }
+          addLog(`Wrote NFC NDEF record (${built.sizeBytes} B).`);
+        }
+        showToast('NFC tag updated! Tap phone to test');
+      } catch (e) {
+        addLog('NFC write failed: ' + e.message);
+        showToast('NFC write failed');
+      } finally {
+        isBusy = false;
+      }
+    }
+
+    function parseNfcOffsetInput() {
+      const raw = (document.getElementById('nfcRawOffset').value || '0').trim();
+      const val = /^0x/i.test(raw) ? parseInt(raw, 16) : parseInt(raw, 10);
+      if (isNaN(val) || val < 0 || val >= 1024) return null;
+      return val;
+    }
+
+    async function readRawNfcRange() {
+      if (!epdChar) return showToast('Connect your tag first');
+      if (isBusy) return showToast('BLE transfer busy');
+      const startOff = parseNfcOffsetInput();
+      if (startOff === null) return showToast('Offset must be between 0 and 1023 (0x03FF)');
+      let totalLen = parseInt(document.getElementById('nfcReadLen').value, 10) || 64;
+      if (startOff + totalLen > 1024) totalLen = 1024 - startOff;
+
+      isBusy = true;
+      const dump = [];
+      try {
+        for (let off = 0; off < totalLen; off += 16) {
+          const rlen = Math.min(16, totalLen - off);
+          const addr = startOff + off;
+          const waitAck = waitEpdNotify(4000);
+          await sendEpdBytes([0x22, (addr >>> 8) & 0xFF, addr & 0xFF, rlen]);
+          const res = await waitAck;
+          if (!res || res[0] !== 0x22 || res.length < 3 + rlen) {
+            throw new Error(`Read failed at 0x${addr.toString(16)}`);
+          }
+          for (let i = 0; i < rlen; i++) dump.push(res[3 + i]);
+        }
+
+        const lines = [];
+        for (let i = 0; i < dump.length; i += 16) {
+          const row = dump.slice(i, i + 16);
+          const addrHex = (startOff + i).toString(16).toUpperCase().padStart(4, '0');
+          const hexCols = row.map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ').padEnd(47, ' ');
+          const ascii = row.map(b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : '.').join('');
+          lines.push(`${addrHex}: ${hexCols}  |${ascii}|`);
+        }
+        document.getElementById('nfcDumpBox').textContent = lines.join('\n');
+        addLog(`Read ${dump.length} B from NFC EEPROM at 0x${startOff.toString(16).toUpperCase()}.`);
+        showToast(`Read ${dump.length} bytes`);
+      } catch (e) {
+        addLog('NFC read error: ' + e.message);
+        showToast('NFC read failed');
+      } finally {
+        isBusy = false;
+      }
+    }
+
+    async function writeRawNfcHex() {
+      if (!epdChar) return showToast('Connect your tag first');
+      if (isBusy) return showToast('BLE transfer busy');
+      const startOff = parseNfcOffsetInput();
+      if (startOff === null) return showToast('Offset must be between 0 and 1023 (0x03FF)');
+
+      const tokens = (document.getElementById('nfcRawHexInput').value || '')
+        .trim().replace(/0x/gi, '').split(/[\s,:;]+/).filter(Boolean);
+      if (!tokens.length) return showToast('Enter hex bytes to write');
+
+      const bytes = [];
+      for (const tok of tokens) {
+        if (!/^[0-9a-fA-F]{1,2}$/.test(tok)) {
+          return showToast(`Invalid hex byte: "${tok}"`);
+        }
+        bytes.push(parseInt(tok, 16));
+      }
+      if (startOff + bytes.length > 1024) {
+        return showToast(`Write exceeds 1024-byte NFC EEPROM (${startOff + bytes.length} > 1024)`);
+      }
+
+      isBusy = true;
+      try {
+        await writeNfcRawChunks(startOff, bytes);
+        addLog(`Wrote ${bytes.length} raw bytes to NFC at 0x${startOff.toString(16).toUpperCase()}.`);
+        showToast(`Wrote ${bytes.length} raw bytes`);
+      } catch (e) {
+        addLog('NFC raw write failed: ' + e.message);
+        showToast('Raw write failed');
+      } finally {
+        isBusy = false;
+      }
+    }
+
+    async function writeNfcDefaultHeader() {
+      if (!epdChar) return showToast('Connect your tag first');
+      if (isBusy) return showToast('BLE transfer busy');
+      isBusy = true;
+      try {
+        await writeNfcRawChunks(0x000C, [0xE1, 0x10, 0x6D, 0x00]);
+        addLog('Restored standard Type 2 NDEF CC header (E1 10 6D 00) at 0x000C.');
+        showToast('NFC CC header restored');
+      } catch (e) {
+        addLog('Restore CC failed: ' + e.message);
+        showToast('Restore failed');
+      } finally {
+        isBusy = false;
+      }
     }
 
     // =========================================================================
@@ -2189,8 +3612,8 @@
       drawSampleCatCard();
       renderSlides();
       updateSlotStrip();
+      onNfcKindChange();
 
-      // Drag and drop image support
       const dz = document.getElementById('dropzone');
       dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
       dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
@@ -2200,7 +3623,6 @@
         if (e.dataTransfer.files.length) handleImageUpload(e.dataTransfer.files[0]);
       });
 
-      // Touch + mouse sketch support on previewCanvas
       let drawing = false;
       function canvasPos(evt) {
         const rect = previewCanvas.getBoundingClientRect();
@@ -2244,9 +3666,9 @@
 
       setInterval(() => {
         const t = getSyncTimeData();
-        const dow = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][t.week];
+        const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][t.week];
         document.getElementById('previewTimeLabel').textContent =
-          `${String(t.hours).padStart(2,'0')}:${String(t.mins).padStart(2,'0')} ${dow} ${String(t.day).padStart(2,'0')}-${String(t.month).padStart(2,'0')}-${t.year}`;
+          `${String(t.hours).padStart(2, '0')}:${String(t.mins).padStart(2, '0')} ${dow} ${String(t.day).padStart(2, '0')}-${String(t.month).padStart(2, '0')}-${t.year}`;
       }, 1000);
     }
 

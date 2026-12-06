@@ -15,6 +15,7 @@
 #include "etime.h"
 #include "rf_scanner.h"
 #include "epd_ble_service.h"
+#include "pet.h"
 
 RAM uint8_t ble_connected = 0;
 RAM uint8_t ota_started = 0;
@@ -48,7 +49,8 @@ RAM uint8_t advertising_data[] = {
 	/*Humi*/ 0xbb,
 	/*BatL*/ 0xcc,
 	/*BatM*/ 0xdd, 0xdd,
-	/*Counter*/ 0x00};
+	/*Counter*/ 0x00,
+	/*Playdate Cat Signature (len=4, type=0xFF, id=0x71CA, stage)*/ 0x04, 0xFF, 0xCA, 0x71, 0x00};
 
 RAM uint8_t mac_public[6];
 
@@ -256,6 +258,7 @@ _attribute_ram_code_ void set_adv_data(int16_t temp, uint8_t battery_level, uint
 	advertising_data[15] = battery_mv & 0xff;
 
 	advertising_data[16]++;
+	advertising_data[21] = pet_state.stage;
 
 	bls_ll_setAdvData((uint8_t *)advertising_data, sizeof(advertising_data));
 }

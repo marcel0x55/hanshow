@@ -23,6 +23,14 @@ typedef struct {
     uint8_t  used;
 } rf_tracker_slot_t;
 
+typedef struct {
+    uint8_t  mac[6];
+    uint32_t last_greet_sec;
+    uint8_t  used;
+} rf_playdate_friend_t;
+
+extern uint8_t mac_public[6];
+
 RAM rf_scan_stats_t rf_stats = {
     .scanning_active = 0,
     .unique_devices = 0,
@@ -41,14 +49,33 @@ RAM rf_scan_stats_t rf_stats = {
     .brand_samsung = 0,
     .brand_google = 0,
     .brand_other = 0,
+    .env_profile = ENV_QUIET,
+    .repeat_pct = 100,
+    .playdate_active = 0,
+    .playdate_friend_stage = 0,
+    .playdate_rssi = -100,
+    .playdate_friend_mac = {0},
+    .trusted_count = 0,
     .last_tracker_seen_sec = 0,
+    .last_playdate_seen_sec = 0,
 };
 
 static rf_mac_slot_t mac_cache[RF_MAX_TRACKED_MACS];
+static RAM uint8_t prev_macs[RF_MAX_TRACKED_MACS][6];
+static RAM uint8_t prev_mac_count = 0;
+
 static RAM uint8_t known_macs[RF_KNOWN_HISTORY_SIZE][6];
 static RAM uint8_t known_mac_head = 0;
 static RAM uint8_t known_mac_count = 0;
+
 static RAM rf_tracker_slot_t tracker_cache[RF_MAX_PERSIST_TRACKERS];
+static RAM uint8_t trusted_macs[RF_MAX_TRUSTED_TRACKERS][6];
+static RAM uint8_t trusted_head = 0;
+static RAM uint8_t trusted_count = 0;
+
+static RAM rf_playdate_friend_t playdate_friends[RF_MAX_PLAYDATE_FRIENDS];
+static RAM uint8_t playdate_friend_head = 0;
+
 static int32_t rssi_accum = 0;
 static RAM uint32_t scan_window_start_ms = 0;
 static RAM uint32_t last_scan_start_sec = 0;
@@ -58,15 +85,39 @@ static RAM uint16_t scan_win_seq = 0;
 static RAM uint8_t has_flashed_new_dev = 0;
 static RAM uint8_t new_device_pending = 0;
 static RAM uint8_t window_done_pending = 0;
+static RAM uint8_t playdate_pending = 0;
+static RAM uint8_t env_changed_pending = 0;
+static RAM uint8_t current_hour = 12;
+
+// Stabilized environment detection state
+static RAM uint16_t ema_devs_x4 = 0;
+static RAM uint16_t ema_rep_x4 = 400;
+static RAM uint8_t env_init_windows = 0;
+static RAM uint8_t env_candidate = ENV_QUIET;
+static RAM uint8_t env_streak = 0;
+
+static uint8_t is_trusted_mac(const uint8_t *mac)
+{
+    for (uint8_t i = 0; i < trusted_count && i < RF_MAX_TRUSTED_TRACKERS; i++) {
+        if (memcmp(trusted_macs[i], mac, 6) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
 
 static uint8_t classify_ad_payload(const uint8_t *data, uint8_t len,
                                    uint8_t *out_brand,
                                    uint8_t *out_tracker_type,
-                                   uint8_t *out_separated)
+                                   uint8_t *out_separated,
+                                   uint8_t *out_is_playdate,
+                                   uint8_t *out_friend_stage)
 {
     uint8_t brand = DEV_BRAND_OTHER;
     uint8_t ttype = TRACKER_NONE;
     uint8_t separated = 0;
+    uint8_t is_playdate = 0;
+    uint8_t friend_stage = 0;
     uint8_t pos = 0;
 
     while (pos + 1 < len) {
@@ -81,15 +132,16 @@ static uint8_t classify_ad_payload(const uint8_t *data, uint8_t len,
         // 0xFF: Manufacturer Specific Data
         if (ad_type == 0xFF && val_len >= 2) {
             uint16_t mfg_id = (uint16_t)ad_val[0] | ((uint16_t)ad_val[1] << 8);
-            if (mfg_id == 0x004C) {
+            if (mfg_id == 0x71CA && val_len >= 3) {
+                // Fellow E-Ink Cat Companion Tag beacon!
+                is_playdate = 1;
+                friend_stage = (ad_val[2] <= 2) ? ad_val[2] : 0;
+            } else if (mfg_id == 0x004C) {
                 brand = DEV_BRAND_APPLE;
                 // Apple Find My / Offline Finding (type 0x12)
                 if (val_len >= 5 && ad_val[2] == 0x12) {
                     uint8_t fm_len = ad_val[3];
                     if (fm_len >= 0x18 && val_len >= 7) {
-                        // Long Offline Finding frame:
-                        // ad_val[4] bits [5:4]: 0x00 = iPhone/iPad/Mac, 0x10 = AirTag, 0x20 = 3rd-party FindMy tag, 0x30 = AirPods
-                        // ad_val[4] bit 2 (0x04): maintained / recently seen by owner
                         uint8_t status = ad_val[4];
                         uint8_t dev_kind = status & 0x30;
                         uint8_t maintained = status & 0x04;
@@ -100,7 +152,7 @@ static uint8_t classify_ad_payload(const uint8_t *data, uint8_t len,
                             }
                         }
                     } else if (fm_len == 0x02 && val_len >= 6) {
-                        // Short Find My Near-Owner frame (owner nearby): monitor only for persistent following
+                        // Short Find My Near-Owner frame: monitor only for persistent following
                         ttype |= TRACKER_APPLE_FINDMY;
                     }
                 }
@@ -114,7 +166,6 @@ static uint8_t classify_ad_payload(const uint8_t *data, uint8_t len,
         else if (ad_type == 0x16 && val_len >= 3) {
             uint16_t uuid16 = (uint16_t)ad_val[0] | ((uint16_t)ad_val[1] << 8);
             if (uuid16 == 0xFCB2 && val_len >= 4) {
-                // IETF DULT: bit 0 of state/last byte = 1 when near owner, 0 when separated
                 uint8_t near_owner = (val_len >= 15) ? (ad_val[14] & 0x01) : (ad_val[val_len - 1] & 0x01);
                 if (ad_val[2] == 0x01) {
                     brand = DEV_BRAND_APPLE;
@@ -129,7 +180,6 @@ static uint8_t classify_ad_payload(const uint8_t *data, uint8_t len,
                     separated = 1;
                 }
             } else if (uuid16 == 0xFEAA && val_len >= 4) {
-                // Google FMDN: 0x40 = near owner (monitor only), 0x41 = separated/unwanted tracking
                 brand = DEV_BRAND_GOOGLE;
                 if (ad_val[2] == 0x41) {
                     ttype |= TRACKER_GOOGLE_FMD;
@@ -138,9 +188,6 @@ static uint8_t classify_ad_payload(const uint8_t *data, uint8_t len,
                     ttype |= TRACKER_GOOGLE_FMD;
                 }
             } else if (uuid16 == 0xFD5A) {
-                // Samsung SmartThings Find / SmartTag: state in bits [7:5]
-                // 1 = premature lost (<15m), 2 = lost (>=15m), 3 = overmature lost (>=24h), 4..6 = owner connected
-                // Require State 2 or 3 for immediate separated flag; track State 1 & 4..6 via persistence monitor
                 brand = DEV_BRAND_SAMSUNG;
                 ttype |= TRACKER_SAMSUNG;
                 uint8_t tag_state = (ad_val[2] >> 5) & 0x07;
@@ -148,7 +195,6 @@ static uint8_t classify_ad_payload(const uint8_t *data, uint8_t len,
                     separated = 1;
                 }
             } else if (uuid16 == 0xFEED || uuid16 == 0xFEEC) {
-                // Tile does not broadcast a hardware near-owner/separated flag: monitor via persistence
                 ttype |= TRACKER_TILE;
             } else if (uuid16 == 0xFE9F || uuid16 == 0xFE2C || uuid16 == 0xFD2D) {
                 if (brand == DEV_BRAND_OTHER) brand = DEV_BRAND_GOOGLE;
@@ -179,6 +225,8 @@ static uint8_t classify_ad_payload(const uint8_t *data, uint8_t len,
     *out_brand = brand;
     *out_tracker_type = ttype;
     *out_separated = separated;
+    *out_is_playdate = is_playdate;
+    *out_friend_stage = friend_stage;
     return ttype;
 }
 
@@ -186,7 +234,7 @@ static uint8_t check_and_record_known_mac(const uint8_t *mac)
 {
     for (uint8_t i = 0; i < known_mac_count; i++) {
         if (memcmp(known_macs[i], mac, 6) == 0) {
-            return 0; // Already known
+            return 0;
         }
     }
     memcpy(known_macs[known_mac_head], mac, 6);
@@ -194,11 +242,56 @@ static uint8_t check_and_record_known_mac(const uint8_t *mac)
     if (known_mac_count < RF_KNOWN_HISTORY_SIZE) {
         known_mac_count++;
     }
-    return 1; // Newly discovered device
+    return 1;
+}
+
+static void record_playdate(const uint8_t *mac, uint8_t friend_stage, int8_t rssi, uint32_t now_sec)
+{
+    if (memcmp(mac, mac_public, 6) == 0 || rssi < -85) {
+        return;
+    }
+
+    rf_stats.playdate_active = 1;
+    rf_stats.playdate_friend_stage = friend_stage;
+    rf_stats.playdate_rssi = rssi;
+    rf_stats.last_playdate_seen_sec = now_sec;
+    memcpy(rf_stats.playdate_friend_mac, mac, 6);
+
+    for (uint8_t i = 0; i < RF_MAX_PLAYDATE_FRIENDS; i++) {
+        if (playdate_friends[i].used && memcmp(playdate_friends[i].mac, mac, 6) == 0) {
+            if (now_sec < playdate_friends[i].last_greet_sec ||
+                (now_sec - playdate_friends[i].last_greet_sec) >= RF_PLAYDATE_GREET_CD_SEC) {
+                playdate_friends[i].last_greet_sec = now_sec;
+                playdate_pending = 1;
+            }
+            return;
+        }
+    }
+
+    uint8_t slot = playdate_friend_head;
+    playdate_friend_head = (uint8_t)((playdate_friend_head + 1) % RF_MAX_PLAYDATE_FRIENDS);
+    memcpy(playdate_friends[slot].mac, mac, 6);
+    playdate_friends[slot].last_greet_sec = now_sec;
+    playdate_friends[slot].used = 1;
+    playdate_pending = 1;
+}
+
+static void refresh_playdate_state(uint32_t now_sec)
+{
+    if (rf_stats.playdate_active) {
+        if (now_sec < rf_stats.last_playdate_seen_sec ||
+            (now_sec - rf_stats.last_playdate_seen_sec) > RF_PLAYDATE_TTL_SEC) {
+            rf_stats.playdate_active = 0;
+        }
+    }
 }
 
 static void record_tracker(const uint8_t *mac, uint8_t type, uint8_t separated, int8_t rssi, uint32_t now_sec)
 {
+    if (is_trusted_mac(mac)) {
+        return;
+    }
+
     int8_t empty_idx = -1;
     int8_t evict_idx = 0;
     uint32_t oldest_time = 0xFFFFFFFF;
@@ -227,7 +320,6 @@ static void record_tracker(const uint8_t *mac, uint8_t type, uint8_t separated, 
                 }
                 return;
             }
-            // Prefer evicting non-alerting / non-stalking oldest entry first
             uint32_t score = tracker_cache[i].last_seen_sec;
             if (!tracker_cache[i].separated && !tracker_cache[i].stalking) {
                 score = (score > 120) ? (score - 120) : 0;
@@ -265,6 +357,10 @@ static void refresh_tracker_summary(uint32_t now_sec)
 
     for (uint8_t i = 0; i < RF_MAX_PERSIST_TRACKERS; i++) {
         if (!tracker_cache[i].used) continue;
+        if (is_trusted_mac(tracker_cache[i].mac)) {
+            tracker_cache[i].used = 0;
+            continue;
+        }
         if (now_sec >= tracker_cache[i].last_seen_sec &&
             (now_sec - tracker_cache[i].last_seen_sec) > RF_TRACKER_TTL_SEC) {
             tracker_cache[i].used = 0;
@@ -291,8 +387,88 @@ static void refresh_tracker_summary(uint32_t now_sec)
     rf_stats.persist_monitored = persist_count;
     rf_stats.tracker_types = types;
     rf_stats.tracker_best_rssi = best_rssi;
+    rf_stats.trusted_count = trusted_count;
     if (latest > 0) {
         rf_stats.last_tracker_seen_sec = latest;
+    }
+}
+
+static uint8_t prev_window_contains(const uint8_t *mac)
+{
+    for (uint8_t i = 0; i < prev_mac_count && i < RF_MAX_TRACKED_MACS; i++) {
+        if (memcmp(prev_macs[i], mac, 6) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void update_environment_profile(uint8_t repeat_pct)
+{
+    uint16_t cur_devs_x4 = (uint16_t)rf_stats.last_unique_devices << 2;
+    uint16_t cur_rep_x4 = (uint16_t)repeat_pct << 2;
+
+    if (env_init_windows == 0) {
+        ema_devs_x4 = cur_devs_x4;
+        ema_rep_x4 = cur_rep_x4;
+    } else {
+        ema_devs_x4 = (uint16_t)((ema_devs_x4 * 3u + cur_devs_x4 + 2u) >> 2);
+        ema_rep_x4 = (uint16_t)((ema_rep_x4 * 3u + cur_rep_x4 + 2u) >> 2);
+    }
+
+    uint8_t avg_devs = (uint8_t)((ema_devs_x4 + 2u) >> 2);
+    uint8_t avg_rep = (uint8_t)((ema_rep_x4 + 2u) >> 2);
+
+    uint8_t is_day = (current_hour >= 6 && current_hour < 21) ? 1 : 0;
+    uint8_t cand = ENV_HOME;
+
+    if (rf_stats.overcrowded || avg_devs >= 16 || (avg_devs >= 6 && avg_rep < 35)) {
+        // High density OR fast churning unfamiliar passersby
+        cand = ENV_TRANSIT;
+    } else if (avg_devs <= 2) {
+        // Very sparse RF field: daytime faint/transient signal -> Outdoors; silent/indoor -> Quiet Room
+        if (is_day && avg_devs > 0 && rf_stats.peak_rssi <= -76 && avg_rep < 50) {
+            cand = ENV_OUTDOORS;
+        } else {
+            cand = ENV_QUIET;
+        }
+    } else if (is_day && avg_devs <= 5 && avg_rep < 48 && rf_stats.peak_rssi <= -72) {
+        // Light moving daytime perimeter devices
+        cand = ENV_OUTDOORS;
+    } else if (avg_devs >= 7) {
+        // Steady mid-size cluster of laptops, phones, audio gear -> Cafe / Desk
+        cand = ENV_DESK;
+    } else {
+        // 3..6 steady local household/desk devices
+        cand = ENV_HOME;
+    }
+
+    // Immediate lock-in during first 2 windows, or urgent overcrowding; otherwise 2-window hysteresis
+    if (env_init_windows < 2 || (rf_stats.overcrowded && cand == ENV_TRANSIT)) {
+        if (rf_stats.env_profile != cand) {
+            rf_stats.env_profile = cand;
+            env_changed_pending = 1;
+        }
+        env_candidate = cand;
+        env_streak = 2;
+    } else if (cand != rf_stats.env_profile) {
+        if (cand == env_candidate) {
+            if (env_streak < 10) env_streak++;
+            if (env_streak >= 2) {
+                rf_stats.env_profile = cand;
+                env_changed_pending = 1;
+            }
+        } else {
+            env_candidate = cand;
+            env_streak = 1;
+        }
+    } else {
+        env_candidate = cand;
+        env_streak = 2;
+    }
+
+    if (env_init_windows < 255) {
+        env_init_windows++;
     }
 }
 
@@ -313,11 +489,16 @@ void rf_scanner_on_adv_report(const uint8_t *mac, uint8_t addr_type, uint8_t eve
     uint8_t pkt_brand = DEV_BRAND_OTHER;
     uint8_t pkt_ttype = TRACKER_NONE;
     uint8_t pkt_sep = 0;
+    uint8_t pkt_playdate = 0;
+    uint8_t pkt_friend_stage = 0;
     if (data != NULL && len > 0) {
-        classify_ad_payload(data, len, &pkt_brand, &pkt_ttype, &pkt_sep);
+        classify_ad_payload(data, len, &pkt_brand, &pkt_ttype, &pkt_sep, &pkt_playdate, &pkt_friend_stage);
     }
 
-    // Track unique MACs & per-MAC brand in current window
+    if (pkt_playdate) {
+        record_playdate(mac, pkt_friend_stage, rssi, last_scan_now_sec);
+    }
+
     int8_t cache_idx = -1;
     for (uint8_t i = 0; i < rf_stats.unique_devices && i < RF_MAX_TRACKED_MACS; i++) {
         if (mac_cache[i].used && memcmp(mac_cache[i].mac, mac, 6) == 0) {
@@ -342,11 +523,9 @@ void rf_scanner_on_adv_report(const uint8_t *mac, uint8_t addr_type, uint8_t eve
             }
         }
     } else if (mac_cache[cache_idx].brand == DEV_BRAND_OTHER && pkt_brand != DEV_BRAND_OTHER) {
-        // Upgrade brand if scan response reveals Apple/Samsung/Google ID
         mac_cache[cache_idx].brand = pkt_brand;
     }
 
-    // Track both separated and candidate near-owner trackers (for persistent stalking alert)
     if (pkt_ttype != TRACKER_NONE) {
         record_tracker(mac, pkt_ttype, pkt_sep, rssi, last_scan_now_sec);
         refresh_tracker_summary(last_scan_now_sec);
@@ -356,15 +535,26 @@ void rf_scanner_on_adv_report(const uint8_t *mac, uint8_t addr_type, uint8_t eve
 void rf_scanner_init(void)
 {
     memset(mac_cache, 0, sizeof(mac_cache));
+    memset(prev_macs, 0, sizeof(prev_macs));
+    prev_mac_count = 0;
     memset(known_macs, 0, sizeof(known_macs));
     known_mac_head = 0;
     known_mac_count = 0;
     memset(tracker_cache, 0, sizeof(tracker_cache));
+    memset(playdate_friends, 0, sizeof(playdate_friends));
+    playdate_friend_head = 0;
     last_new_dev_flash_sec = 0;
     has_flashed_new_dev = 0;
     new_device_pending = 0;
     window_done_pending = 0;
+    playdate_pending = 0;
+    env_changed_pending = 0;
     scan_win_seq = 0;
+    ema_devs_x4 = 0;
+    ema_rep_x4 = 400;
+    env_init_windows = 0;
+    env_candidate = ENV_QUIET;
+    env_streak = 0;
     if (rf_stats.crowd_limit == 0) {
         rf_stats.crowd_limit = RF_DEFAULT_CROWD_LIMIT;
     }
@@ -417,14 +607,17 @@ static void finish_scan_window(uint32_t now_sec, uint8_t aborted)
 
     rf_stats.scanning_active = 0;
 
-    // If aborted early (e.g. BLE transfer or connect) before any ADV cycle completed, keep previous valid reading
     if (aborted && rf_stats.packet_count == 0) {
         return;
     }
 
     uint8_t apple = 0, samsung = 0, google = 0, other = 0;
+    uint8_t repeat_matches = 0;
     for (uint8_t i = 0; i < rf_stats.unique_devices && i < RF_MAX_TRACKED_MACS; i++) {
         if (!mac_cache[i].used) continue;
+        if (prev_mac_count > 0 && prev_window_contains(mac_cache[i].mac)) {
+            repeat_matches++;
+        }
         switch (mac_cache[i].brand) {
         case DEV_BRAND_APPLE:   apple++;   break;
         case DEV_BRAND_SAMSUNG: samsung++; break;
@@ -445,7 +638,22 @@ static void finish_scan_window(uint32_t now_sec, uint8_t aborted)
         rf_stats.peak_rssi = -100;
     }
     rf_stats.overcrowded = (rf_stats.last_unique_devices > rf_stats.crowd_limit) ? 1 : 0;
+
+    uint8_t rep_pct = (rf_stats.unique_devices > 0 && prev_mac_count > 0)
+                        ? (uint8_t)(((uint16_t)repeat_matches * 100u) / rf_stats.unique_devices)
+                        : (rf_stats.unique_devices == 0 ? 100 : 60);
+    rf_stats.repeat_pct = rep_pct;
+
+    if (!aborted) {
+        prev_mac_count = (rf_stats.unique_devices <= RF_MAX_TRACKED_MACS) ? rf_stats.unique_devices : RF_MAX_TRACKED_MACS;
+        for (uint8_t i = 0; i < prev_mac_count; i++) {
+            memcpy(prev_macs[i], mac_cache[i].mac, 6);
+        }
+        update_environment_profile(rep_pct);
+    }
+
     refresh_tracker_summary(now_sec);
+    refresh_playdate_state(now_sec);
     window_done_pending = 1;
 }
 
@@ -454,12 +662,12 @@ void rf_scanner_stop_window(uint32_t now_sec)
     finish_scan_window(now_sec, 1);
 }
 
-void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transfer)
+void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transfer, uint8_t hour)
 {
     last_scan_now_sec = now_sec;
+    current_hour = hour;
 
     if (rf_stats.scanning_active) {
-        // ADVERTISING_INTERVAL=1600 (~1000-1041ms). Run 1650ms so at least 1 ADV event + >=600ms multi-channel RX finishes.
         if (busy_transfer) {
             finish_scan_window(now_sec, 1);
         } else if (clock_time_exceed(scan_window_start_ms, 1650 * 1000)) {
@@ -468,10 +676,9 @@ void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transf
         return;
     }
 
-    // Expire old tracker alerts even between scans
     refresh_tracker_summary(now_sec);
+    refresh_playdate_state(now_sec);
 
-    // Defer first scan ~5s after boot, then scan every 30s (skip during transfer/EPD refresh)
     if (last_scan_start_sec == 0 || now_sec < last_scan_start_sec) {
         last_scan_start_sec = (now_sec >= 25) ? (now_sec - 25) : 1;
     }
@@ -507,4 +714,119 @@ uint8_t rf_scanner_consume_window_done(void)
         return 1;
     }
     return 0;
+}
+
+uint8_t rf_scanner_consume_playdate(void)
+{
+    if (playdate_pending) {
+        playdate_pending = 0;
+        return 1;
+    }
+    return 0;
+}
+
+uint8_t rf_scanner_consume_env_changed(void)
+{
+    if (env_changed_pending) {
+        env_changed_pending = 0;
+        return 1;
+    }
+    return 0;
+}
+
+uint8_t rf_scanner_trust_mac(const uint8_t *mac)
+{
+    if (!mac) return 0;
+
+    if (!is_trusted_mac(mac)) {
+        uint8_t slot = trusted_head;
+        trusted_head = (uint8_t)((trusted_head + 1) % RF_MAX_TRUSTED_TRACKERS);
+        memcpy(trusted_macs[slot], mac, 6);
+        if (trusted_count < RF_MAX_TRUSTED_TRACKERS) {
+            trusted_count++;
+        }
+    }
+
+    for (uint8_t i = 0; i < RF_MAX_PERSIST_TRACKERS; i++) {
+        if (tracker_cache[i].used && memcmp(tracker_cache[i].mac, mac, 6) == 0) {
+            tracker_cache[i].used = 0;
+        }
+    }
+    refresh_tracker_summary(last_scan_now_sec);
+    return 1;
+}
+
+void rf_scanner_clear_trusted(void)
+{
+    memset(trusted_macs, 0, sizeof(trusted_macs));
+    trusted_head = 0;
+    trusted_count = 0;
+    refresh_tracker_summary(last_scan_now_sec);
+}
+
+void rf_scanner_load_trusted(const uint8_t macs[][6], uint8_t count)
+{
+    memset(trusted_macs, 0, sizeof(trusted_macs));
+    trusted_head = 0;
+    trusted_count = (count <= RF_MAX_TRUSTED_TRACKERS) ? count : RF_MAX_TRUSTED_TRACKERS;
+    for (uint8_t i = 0; i < trusted_count; i++) {
+        memcpy(trusted_macs[i], macs[i], 6);
+    }
+    trusted_head = (uint8_t)(trusted_count % RF_MAX_TRUSTED_TRACKERS);
+    rf_stats.trusted_count = trusted_count;
+}
+
+uint8_t rf_scanner_get_trusted_count(void)
+{
+    return trusted_count;
+}
+
+void rf_scanner_copy_trusted(uint8_t macs_out[][6], uint8_t *count_out)
+{
+    uint8_t n = (trusted_count <= RF_MAX_TRUSTED_TRACKERS) ? trusted_count : RF_MAX_TRUSTED_TRACKERS;
+    if (count_out) *count_out = n;
+    if (macs_out && n > 0) {
+        for (uint8_t i = 0; i < n; i++) {
+            memcpy(macs_out[i], trusted_macs[i], 6);
+        }
+    }
+}
+
+uint8_t rf_scanner_get_primary_tracker(uint8_t *mac_out, uint8_t *type_out, int8_t *rssi_out, uint8_t *flags_out)
+{
+    int8_t best_alert_idx = -1;
+    int8_t best_mon_idx = -1;
+    int8_t best_alert_rssi = -127;
+    int8_t best_mon_rssi = -127;
+
+    for (uint8_t i = 0; i < RF_MAX_PERSIST_TRACKERS; i++) {
+        if (!tracker_cache[i].used) continue;
+        if (tracker_cache[i].separated || tracker_cache[i].stalking) {
+            if (tracker_cache[i].rssi > best_alert_rssi) {
+                best_alert_rssi = tracker_cache[i].rssi;
+                best_alert_idx = (int8_t)i;
+            }
+        } else if (tracker_cache[i].rssi > best_mon_rssi) {
+            best_mon_rssi = tracker_cache[i].rssi;
+            best_mon_idx = (int8_t)i;
+        }
+    }
+
+    int8_t idx = (best_alert_idx >= 0) ? best_alert_idx : best_mon_idx;
+    if (idx < 0) {
+        if (mac_out) memset(mac_out, 0, 6);
+        if (type_out) *type_out = 0;
+        if (rssi_out) *rssi_out = -100;
+        if (flags_out) *flags_out = 0;
+        return 0;
+    }
+
+    if (mac_out) memcpy(mac_out, tracker_cache[idx].mac, 6);
+    if (type_out) *type_out = tracker_cache[idx].type;
+    if (rssi_out) *rssi_out = tracker_cache[idx].rssi;
+    if (flags_out) {
+        *flags_out = (tracker_cache[idx].separated ? 0x01 : 0x00) |
+                     (tracker_cache[idx].stalking ? 0x02 : 0x00);
+    }
+    return (best_alert_idx >= 0) ? 1 : 2;
 }

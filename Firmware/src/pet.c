@@ -6,7 +6,9 @@
 #include "led.h"
 #include "epd.h"
 
-#define PET_MAGIC       0x43415431 // "CAT1"
+#define PET_MAGIC_V1    0x43415431 // "CAT1"
+#define PET_MAGIC       0x43415432 // "CAT2"
+#define PET_V1_LEN      44
 #define SLIDESHOW_MAGIC 0x534C4431 // "SLD1"
 
 RAM pet_state_t pet_state;
@@ -16,6 +18,7 @@ RAM slideshow_config_t slideshow_cfg;
 static RAM uint8_t half_min_counter = 0;
 static RAM uint8_t prev_mood = 0xFF;
 static RAM uint8_t prev_tracker_alert = 0;
+static RAM uint8_t prev_playdate_active = 0;
 static RAM uint16_t save_counter = 0;
 
 static uint8_t xor_crc(const uint8_t *buf, uint16_t len_minus_1)
@@ -54,7 +57,10 @@ void pet_reset(void)
     pet_state.refresh_interval_min = 30;
     pet_state.led_mode = 1;
     pet_state.crowd_limit = RF_DEFAULT_CROWD_LIMIT;
+    pet_state.playdates_total = 0;
+    pet_state.trusted_count = 0;
     pet_state.crc = xor_crc((const uint8_t *)&pet_state, sizeof(pet_state_t) - 1);
+    rf_scanner_clear_trusted();
 }
 
 void pet_save_to_flash(void)
@@ -69,21 +75,35 @@ void pet_save_to_flash(void)
 void pet_init(void)
 {
     flash_read_page(PET_FLASH_ADDR, sizeof(pet_state_t), (uint8_t *)&pet_state);
-    if (pet_state.magic != PET_MAGIC ||
-        pet_state.len != sizeof(pet_state_t) ||
-        pet_state.crc != xor_crc((const uint8_t *)&pet_state, sizeof(pet_state_t) - 1)) {
+    if (pet_state.magic == PET_MAGIC &&
+        pet_state.len == sizeof(pet_state_t) &&
+        pet_state.crc == xor_crc((const uint8_t *)&pet_state, sizeof(pet_state_t) - 1)) {
+        // Valid v2 state loaded
+    } else if (pet_state.magic == PET_MAGIC_V1 &&
+               pet_state.len == PET_V1_LEN &&
+               ((const uint8_t *)&pet_state)[PET_V1_LEN - 1] == xor_crc((const uint8_t *)&pet_state, PET_V1_LEN - 1)) {
+        // Seamless v1 -> v2 migration: preserve existing XP, age, name & counters
+        uint8_t *raw = (uint8_t *)&pet_state;
+        memset(raw + (PET_V1_LEN - 1), 0, sizeof(pet_state_t) - (PET_V1_LEN - 1));
+        pet_save_to_flash();
+    } else {
         pet_reset();
         pet_save_to_flash();
     }
-    if (pet_state.refresh_interval_min < 10) {
+
+    if (pet_state.refresh_interval_min < 5 || pet_state.refresh_interval_min > 120) {
         pet_state.refresh_interval_min = 30;
     }
     if (pet_state.crowd_limit == 12 || pet_state.crowd_limit == 25 || pet_state.crowd_limit < 3) {
         pet_state.crowd_limit = RF_DEFAULT_CROWD_LIMIT;
         pet_save_to_flash();
     }
+    if (pet_state.trusted_count > RF_MAX_TRUSTED_TRACKERS) {
+        pet_state.trusted_count = 0;
+    }
 
     rf_scanner_set_crowd_limit(pet_state.crowd_limit);
+    rf_scanner_load_trusted(pet_state.trusted_macs, pet_state.trusted_count);
 
     flash_read_page(SLIDESHOW_FLASH_ADDR, sizeof(slideshow_config_t), (uint8_t *)&slideshow_cfg);
     if (slideshow_cfg.magic != SLIDESHOW_MAGIC ||
@@ -101,11 +121,11 @@ void pet_init(void)
     pet_runtime.need_display_refresh = 1;
     pet_runtime.force_full_refresh = 1;
     prev_mood = pet_state.mood;
+    prev_playdate_active = 0;
 }
 
 static void pet_recompute_mood_and_stage(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint8_t batt_pct, uint8_t ble_connected)
 {
-    // Evolution check
     if (pet_state.xp >= 500 || pet_state.age_minutes >= (72u * 60u)) {
         pet_state.stage = PET_STAGE_CYBER;
     } else if (pet_state.xp >= 150 || pet_state.age_minutes >= (24u * 60u)) {
@@ -129,7 +149,7 @@ static void pet_recompute_mood_and_stage(uint32_t now_sec, uint8_t hour, int8_t 
         pet_state.mood = PET_MOOD_HOT;
     } else if (pet_runtime.just_ate) {
         pet_state.mood = PET_MOOD_EATING;
-    } else if ((hour >= 23 || hour < 7) && !ble_connected && !pet_runtime.just_petted) {
+    } else if ((hour >= 23 || hour < 7) && !ble_connected && !pet_runtime.just_petted && !rf->playdate_active) {
         pet_state.mood = PET_MOOD_SLEEPING;
     } else if (batt_pct < 15 || pet_state.energy < 20) {
         pet_state.mood = PET_MOOD_SLEEPING;
@@ -149,24 +169,20 @@ void pet_tick_30s(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint16_t batt_m
         pet_state.age_minutes++;
     }
 
-    // Hunger decays 1 pt every 6 minutes (12 x 30s)
     if ((half_min_counter % 12) == 0) {
         pet_state.hunger = clamp_u8((int16_t)pet_state.hunger - 1);
     }
 
-    // Evaluate latest BLE RF environment
     const rf_scan_stats_t *rf = rf_scanner_get_stats();
     uint8_t rf_devs = rf->last_unique_devices;
 
     if (rf->overcrowded) {
-        // Overcrowding mechanic: too many BLE devices stress the cat!
         uint8_t excess = (rf_devs > rf->crowd_limit) ? (rf_devs - rf->crowd_limit) : 1;
         pet_state.stress = clamp_u8((int16_t)pet_state.stress + 4 + excess * 2);
         pet_state.happiness = clamp_u8((int16_t)pet_state.happiness - 2);
         pet_state.energy = clamp_u8((int16_t)pet_state.energy - 1);
         pet_runtime.just_ate = 0;
     } else if (rf_devs > 0) {
-        // Cozy RF nourishment!
         uint8_t feed_amt = 1 + (rf_devs / 3);
         if (feed_amt > 4) feed_amt = 4;
         uint8_t was_hungry = (pet_state.hunger < 92) ? 1 : 0;
@@ -183,12 +199,15 @@ void pet_tick_30s(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint16_t batt_m
             pet_state.happiness = clamp_u8((int16_t)pet_state.happiness + 1);
         }
     } else {
-        // Quiet RF room: calm down stress & rest
         pet_state.stress = clamp_u8((int16_t)pet_state.stress - 3);
         pet_runtime.just_ate = 0;
     }
 
-    // Thermometer influence
+    if (rf->playdate_active) {
+        pet_state.happiness = clamp_u8((int16_t)pet_state.happiness + 1);
+        pet_state.stress = clamp_u8((int16_t)pet_state.stress - 2);
+    }
+
     if (temp_c >= 18 && temp_c <= 26) {
         if ((half_min_counter % 4) == 0) {
             pet_state.happiness = clamp_u8((int16_t)pet_state.happiness + 1);
@@ -200,7 +219,6 @@ void pet_tick_30s(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint16_t batt_m
         }
     }
 
-    // Night rest / battery regeneration
     if ((hour >= 23 || hour < 7) && !rf->overcrowded) {
         pet_state.energy = clamp_u8((int16_t)pet_state.energy + 2);
     } else if (batt_pct < 15) {
@@ -216,20 +234,21 @@ void pet_tick_30s(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint16_t batt_m
 
     pet_recompute_mood_and_stage(now_sec, hour, temp_c, batt_pct, ble_connected);
 
-    // Refresh screen immediately on important state transitions when in Tamagotchi mode
     if (pet_runtime.display_mode == DISPLAY_MODE_TAMAGOTCHI) {
         if (pet_state.mood != prev_mood || tracker_now != prev_tracker_alert ||
-            pet_runtime.just_petted || pet_runtime.just_nfc_tapped) {
+            rf->playdate_active != prev_playdate_active ||
+            pet_runtime.just_petted || pet_runtime.just_nfc_tapped || pet_runtime.just_playdated) {
             pet_runtime.need_display_refresh = 1;
         }
     }
 
     prev_mood = pet_state.mood;
     prev_tracker_alert = tracker_now;
+    prev_playdate_active = rf->playdate_active;
     pet_runtime.just_petted = 0;
     pet_runtime.just_nfc_tapped = 0;
+    pet_runtime.just_playdated = 0;
 
-    // Auto-save pet state every ~30 minutes (60 x 30s)
     save_counter++;
     if (save_counter >= 60) {
         save_counter = 0;
@@ -254,7 +273,6 @@ void pet_tick_1s(uint32_t now_sec, uint8_t epd_busy)
             return;
         }
 
-        // Total duration counts overall time in slideshow mode
         if (slideshow_cfg.total_duration_sec > 0) {
             pet_runtime.slideshow_elapsed_sec++;
             if (pet_runtime.slideshow_elapsed_sec >= slideshow_cfg.total_duration_sec) {
@@ -263,7 +281,6 @@ void pet_tick_1s(uint32_t now_sec, uint8_t epd_busy)
             }
         }
 
-        // Advance individual slide only after current EPD refresh completes
         if (!epd_busy) {
             pet_runtime.slide_elapsed_sec++;
             uint16_t cur_dur = slideshow_cfg.slide_duration_sec[pet_runtime.current_slide_idx];
@@ -302,6 +319,43 @@ void pet_action_nfc_tap(void)
     pet_state.stress = clamp_u8((int16_t)pet_state.stress - 6);
     pet_state.xp += 5;
     pet_runtime.just_nfc_tapped = 1;
+    if (pet_runtime.display_mode == DISPLAY_MODE_TAMAGOTCHI) {
+        pet_runtime.need_display_refresh = 1;
+    }
+}
+
+void pet_action_playdate(void)
+{
+    pet_state.playdates_total++;
+    pet_state.happiness = clamp_u8((int16_t)pet_state.happiness + 10);
+    pet_state.stress = clamp_u8((int16_t)pet_state.stress - 8);
+    pet_state.xp += 6;
+    pet_runtime.just_playdated = 1;
+    if (pet_runtime.display_mode == DISPLAY_MODE_TAMAGOTCHI) {
+        pet_runtime.need_display_refresh = 1;
+    }
+}
+
+void pet_action_trust_tracker(const uint8_t *mac)
+{
+    if (!mac) return;
+    rf_scanner_trust_mac(mac);
+    rf_scanner_copy_trusted(pet_state.trusted_macs, &pet_state.trusted_count);
+    pet_save_to_flash();
+    if (!rf_scanner_has_tracker_alert(0) && pet_state.mood == PET_MOOD_ALERT) {
+        pet_state.mood = PET_MOOD_HAPPY;
+    }
+    if (pet_runtime.display_mode == DISPLAY_MODE_TAMAGOTCHI) {
+        pet_runtime.need_display_refresh = 1;
+    }
+}
+
+void pet_action_clear_trusted(void)
+{
+    rf_scanner_clear_trusted();
+    pet_state.trusted_count = 0;
+    memset(pet_state.trusted_macs, 0, sizeof(pet_state.trusted_macs));
+    pet_save_to_flash();
     if (pet_runtime.display_mode == DISPLAY_MODE_TAMAGOTCHI) {
         pet_runtime.need_display_refresh = 1;
     }
@@ -403,7 +457,6 @@ bool pet_save_photo_slot(uint8_t slot, const uint8_t *bw_buf, const uint8_t *red
 
     pet_erase_photo_slot(slot);
 
-    // Write 4000 bytes in 256-byte flash pages
     for (uint32_t off = 0; off < epd_buffer_size; off += 256) {
         uint32_t chunk = (epd_buffer_size - off > 256) ? 256 : (epd_buffer_size - off);
         flash_write_page(base + off, chunk, (uint8_t *)(bw_buf + off));
@@ -437,6 +490,9 @@ uint8_t pet_get_status_led_color(uint32_t now_sec, uint8_t ble_connected)
     if (rf->overcrowded || pet_state.stress >= 60 || pet_runtime.last_temp_c < 15 || pet_runtime.last_temp_c > 30) {
         return LED_COLOR_YELLOW;
     }
+    if (rf->playdate_active) {
+        return LED_COLOR_MAGENTA;
+    }
     if (ble_connected) {
         return LED_COLOR_CYAN;
     }
@@ -448,6 +504,10 @@ uint8_t pet_get_status_led_color(uint32_t now_sec, uint8_t ble_connected)
 
 const char *pet_get_mood_caption(void)
 {
+    const rf_scan_stats_t *rf = rf_scanner_get_stats();
+    if (rf->playdate_active && pet_state.mood != PET_MOOD_ALERT) {
+        return "Playdate! +XP";
+    }
     switch (pet_state.mood) {
     case PET_MOOD_EATING:   return "Sniffing RF!";
     case PET_MOOD_SLEEPING: return "Zzz... Cozy";
@@ -456,7 +516,6 @@ const char *pet_get_mood_caption(void)
     case PET_MOOD_COLD:     return "Brrr! Chilly";
     case PET_MOOD_HOT:      return "Too Warm! :P";
     case PET_MOOD_ALERT: {
-        const rf_scan_stats_t *rf = rf_scanner_get_stats();
         uint8_t t = rf->tracker_types;
         if (rf->tracker_stalking > 0) {
             if (t == TRACKER_APPLE_FINDMY) return "Tag Follows!";
@@ -473,6 +532,18 @@ const char *pet_get_mood_caption(void)
     case PET_MOOD_HAPPY:
     default:
         return (pet_state.stage == PET_STAGE_CYBER) ? "Cyber Purr~" : "Purring~";
+    }
+}
+
+const char *pet_get_env_label(uint8_t env_profile)
+{
+    switch (env_profile) {
+    case ENV_HOME:     return "ENV:COZY HOME";
+    case ENV_DESK:     return "ENV:CAFE/DESK";
+    case ENV_TRANSIT:  return "ENV:CITY RUSH";
+    case ENV_OUTDOORS: return "ENV:OUTDOORS";
+    case ENV_QUIET:
+    default:           return "ENV:QUIET RM";
     }
 }
 
@@ -539,4 +610,30 @@ uint8_t pet_pack_name_telemetry(uint8_t *out20)
         nlen++;
     }
     return (uint8_t)(1 + nlen);
+}
+
+uint8_t pet_pack_radar_telemetry(uint8_t *out20)
+{
+    const rf_scan_stats_t *rf = rf_scanner_get_stats();
+    uint8_t mac[6];
+    uint8_t ttype = 0, tflags = 0;
+    int8_t trssi = -100;
+    uint8_t active = rf_scanner_get_primary_tracker(mac, &ttype, &trssi, &tflags);
+
+    out20[0] = 0xCB;
+    out20[1] = active;
+    out20[2] = ttype;
+    out20[3] = (uint8_t)trssi;
+    out20[4] = tflags;
+    memcpy(&out20[5], mac, 6);
+    out20[11] = rf->env_profile;
+    out20[12] = rf->repeat_pct;
+    out20[13] = rf->playdate_active;
+    out20[14] = rf->playdate_friend_stage;
+    out20[15] = (uint8_t)rf->playdate_rssi;
+    out20[16] = (uint8_t)(pet_state.playdates_total >> 8);
+    out20[17] = (uint8_t)(pet_state.playdates_total & 0xFF);
+    out20[18] = rf_scanner_get_trusted_count();
+    out20[19] = rf->playdate_active ? rf->playdate_friend_mac[0] : 0;
+    return 20;
 }

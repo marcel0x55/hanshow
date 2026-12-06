@@ -34,12 +34,13 @@ _attribute_ram_code_ void user_init_normal(void)
     init_ble();
     init_flash();
     init_nfc();
-    pet_init();
     rf_scanner_init();
+    pet_init();
 
     battery_mv = get_battery_mv();
     battery_level = get_battery_level(battery_mv);
     temperature = (int8_t)EPD_read_temp();
+    set_adv_data(temperature * 10, battery_level, battery_mv);
     last_1s_sec = get_unix_time();
     led_blink_pulse(LED_COLOR_GREEN, 3000);
 }
@@ -75,7 +76,16 @@ _attribute_ram_code_ void main_loop(void)
     if (tamagotchi_active)
     {
         nfc_poll_irq(now_sec);
-        rf_scanner_tick(now_sec, ble_get_connected() ? 1 : 0, (transfer_busy || epd_busy) ? 1 : 0);
+        rf_scanner_tick(now_sec, ble_get_connected() ? 1 : 0, (transfer_busy || epd_busy) ? 1 : 0, (uint8_t)cur_time.tm_hour);
+
+        if (rf_scanner_consume_playdate())
+        {
+            pet_action_playdate();
+            if (pet_state.led_mode > 0 && !epd_busy)
+            {
+                led_blink_pulse(LED_COLOR_MAGENTA, 25000);
+            }
+        }
 
         if (rf_scanner_consume_new_device())
         {
@@ -83,6 +93,11 @@ _attribute_ram_code_ void main_loop(void)
             {
                 led_blink_pulse(LED_COLOR_BLUE, 25000);
             }
+        }
+
+        if (rf_scanner_consume_env_changed())
+        {
+            pet_runtime.need_display_refresh = 1;
         }
 
         if (rf_scanner_consume_window_done())
@@ -94,6 +109,8 @@ _attribute_ram_code_ void main_loop(void)
                 uint8_t tlen = pet_pack_telemetry(telem, now_sec);
                 ble_send_rxtx_notify(telem, tlen);
                 tlen = pet_pack_extended_telemetry(telem, now_sec);
+                ble_send_rxtx_notify(telem, tlen);
+                tlen = pet_pack_radar_telemetry(telem);
                 ble_send_rxtx_notify(telem, tlen);
             }
         }
@@ -140,6 +157,8 @@ _attribute_ram_code_ void main_loop(void)
             uint8_t tlen = pet_pack_telemetry(telem, now_sec);
             ble_send_rxtx_notify(telem, tlen);
             tlen = pet_pack_extended_telemetry(telem, now_sec);
+            ble_send_rxtx_notify(telem, tlen);
+            tlen = pet_pack_radar_telemetry(telem);
             ble_send_rxtx_notify(telem, tlen);
         }
         flag = 1;

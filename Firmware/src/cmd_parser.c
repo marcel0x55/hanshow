@@ -26,6 +26,9 @@ static void push_pet_telemetry(void)
 
 	len = pet_pack_name_telemetry(telem);
 	ble_send_rxtx_notify(telem, len);
+
+	len = pet_pack_radar_telemetry(telem);
+	ble_send_rxtx_notify(telem, len);
 }
 
 void cmd_parser(void *p)
@@ -201,5 +204,15 @@ void cmd_parser(void *p)
 		{
 			push_pet_telemetry();
 		}
+	}
+	else if (inData == 0xCE) // Clear all trusted trackers
+	{
+		pet_action_clear_trusted();
+		push_pet_telemetry();
+	}
+	else if (inData == 0xCF && dat_len >= 7) // Trust tracker MAC: [0xCF][mac0..5]
+	{
+		pet_action_trust_tracker(&req->dat[1]);
+		push_pet_telemetry();
 	}
 }
