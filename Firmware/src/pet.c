@@ -78,7 +78,7 @@ void pet_init(void)
     if (pet_state.refresh_interval_min < 10) {
         pet_state.refresh_interval_min = 30;
     }
-    if (pet_state.crowd_limit == 12 || pet_state.crowd_limit < 3) {
+    if (pet_state.crowd_limit == 12 || pet_state.crowd_limit == 25 || pet_state.crowd_limit < 3) {
         pet_state.crowd_limit = RF_DEFAULT_CROWD_LIMIT;
         pet_save_to_flash();
     }
@@ -456,7 +456,13 @@ const char *pet_get_mood_caption(void)
     case PET_MOOD_COLD:     return "Brrr! Chilly";
     case PET_MOOD_HOT:      return "Too Warm! :P";
     case PET_MOOD_ALERT: {
-        uint8_t t = rf_scanner_get_stats()->tracker_types;
+        const rf_scan_stats_t *rf = rf_scanner_get_stats();
+        uint8_t t = rf->tracker_types;
+        if (rf->tracker_stalking > 0) {
+            if (t == TRACKER_APPLE_FINDMY) return "Tag Follows!";
+            if (t == TRACKER_TILE)         return "Tile Follows!";
+            return "Tag Follows!";
+        }
         if (t == TRACKER_APPLE_FINDMY) return "AirTag Near!";
         if (t == TRACKER_SAMSUNG)      return "SmartTag!";
         if (t == TRACKER_TILE)         return "Tile Near!";
@@ -494,4 +500,43 @@ uint8_t pet_pack_telemetry(uint8_t *out20, uint32_t now_sec)
     out20[18] = (uint8_t)(pet_state.xp & 0xFF);
     out20[19] = pet_runtime.current_slide_idx;
     return 20;
+}
+
+uint8_t pet_pack_extended_telemetry(uint8_t *out20, uint32_t now_sec)
+{
+    (void)now_sec;
+    const rf_scan_stats_t *rf = rf_scanner_get_stats();
+    out20[0] = 0xC9;
+    out20[1] = rf->brand_apple;
+    out20[2] = rf->brand_samsung;
+    out20[3] = rf->brand_google;
+    out20[4] = rf->brand_other;
+    out20[5] = rf->crowd_limit;
+    out20[6] = pet_state.refresh_interval_min;
+    out20[7] = pet_state.led_mode;
+    out20[8] = rf->tracker_stalking;
+    out20[9] = rf->persist_monitored;
+    out20[10] = (uint8_t)rf->peak_rssi;
+    out20[11] = (uint8_t)(pet_state.total_rf_meals >> 8);
+    out20[12] = (uint8_t)(pet_state.total_rf_meals & 0xFF);
+    out20[13] = (uint8_t)(pet_state.nfc_taps >> 8);
+    out20[14] = (uint8_t)(pet_state.nfc_taps & 0xFF);
+    out20[15] = (uint8_t)(pet_state.tracker_alerts_total >> 8);
+    out20[16] = (uint8_t)(pet_state.tracker_alerts_total & 0xFF);
+    out20[17] = (uint8_t)(pet_runtime.last_batt_mv >> 8);
+    out20[18] = (uint8_t)(pet_runtime.last_batt_mv & 0xFF);
+    out20[19] = slideshow_cfg.count;
+    return 20;
+}
+
+uint8_t pet_pack_name_telemetry(uint8_t *out20)
+{
+    memset(out20, 0, 20);
+    out20[0] = 0xCA;
+    uint8_t nlen = 0;
+    while (nlen < 11 && pet_state.name[nlen] != '\0') {
+        out20[1 + nlen] = (uint8_t)pet_state.name[nlen];
+        nlen++;
+    }
+    return (uint8_t)(1 + nlen);
 }

@@ -110,6 +110,8 @@ void pet_erase_photo_slot(uint8_t slot);
 uint8_t pet_get_status_led_color(uint32_t now_sec, uint8_t ble_connected);
 const char *pet_get_mood_caption(void);
 uint8_t pet_pack_telemetry(uint8_t *out20, uint32_t now_sec);
+uint8_t pet_pack_extended_telemetry(uint8_t *out20, uint32_t now_sec);
+uint8_t pet_pack_name_telemetry(uint8_t *out20);
 
 extern pet_state_t pet_state;
 extern pet_runtime_t pet_runtime;

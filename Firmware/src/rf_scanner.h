@@ -5,9 +5,12 @@
 
 #define RF_MAX_TRACKED_MACS     40
 #define RF_KNOWN_HISTORY_SIZE   64
-#define RF_MAX_TRACKER_DEVICES  6
-#define RF_DEFAULT_CROWD_LIMIT  25
+#define RF_MAX_TRACKER_DEVICES  8
+#define RF_MAX_PERSIST_TRACKERS 12
+#define RF_DEFAULT_CROWD_LIMIT  30
 #define RF_TRACKER_TTL_SEC      180
+#define RF_PERSIST_THRESHOLD_SEC 600
+#define RF_PERSIST_MIN_WINDOWS  8
 
 typedef enum {
     TRACKER_NONE         = 0x00,
@@ -17,6 +20,13 @@ typedef enum {
     TRACKER_GOOGLE_FMD   = 0x08,
     TRACKER_DULT         = 0x10,
 } tracker_type_t;
+
+typedef enum {
+    DEV_BRAND_OTHER   = 0,
+    DEV_BRAND_APPLE   = 1,
+    DEV_BRAND_SAMSUNG = 2,
+    DEV_BRAND_GOOGLE  = 3,
+} dev_brand_t;
 
 typedef struct {
     uint8_t  scanning_active;
@@ -30,6 +40,12 @@ typedef struct {
     uint8_t  tracker_count;
     uint8_t  tracker_types;
     int8_t   tracker_best_rssi;
+    uint8_t  tracker_stalking;      // Count of trackers persistently following (>=10m & >=8 windows) regardless of owner bit
+    uint8_t  persist_monitored;     // Count of nearby candidate trackers currently tracked across windows
+    uint8_t  brand_apple;
+    uint8_t  brand_samsung;
+    uint8_t  brand_google;
+    uint8_t  brand_other;
     uint32_t last_tracker_seen_sec;
 } rf_scan_stats_t;
 

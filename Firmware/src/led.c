@@ -71,8 +71,8 @@ _attribute_ram_code_ void led_blink_pulse(uint8_t color, uint16_t duration_us)
 {
     if (color == LED_COLOR_OFF || duration_us == 0)
         return;
-    if (duration_us > 20000)
-        duration_us = 20000;
+    if (duration_us > 50000)
+        duration_us = 50000;
     set_led_color(color);
     sleep_us(duration_us);
     set_led_color(LED_COLOR_OFF);

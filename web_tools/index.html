@@ -1,589 +1,2256 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
-	<meta charset="utf-8">
-	<meta http-equiv="content-type" content="text/html; charset=utf-8">
-	<title>电子价签蓝牙控制器</title>
-	<style>
-		#tool-box>* {
-			margin-right: 5px;
-		}
-		* {
-			padding: 0;
-			margin: 0;
-		}
-		button,a {
-			padding: 2px;
-			margin: 2px;
-			display: inline-block;
-		}
-		body {
-			padding: 20px;
-			overflow-y: hidden;
-		}
-	</style>
-	<script type="application/javascript" src="js/dithering.js"></script>
-	<script type="application/javascript" src="js/utils.js"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Ink Cat Studio — Hanshow Stellar BLE Companion</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="js/dithering.js"></script>
+  <script src="js/utils.js"></script>
+  <style>
+    :root {
+      --bg: #f5f4ef;
+      --surface: #ffffff;
+      --surface-alt: #efede6;
+      --border: #ddd9ce;
+      --border-strong: #c8c2b3;
+      --ink: #161614;
+      --ink-muted: #5e5b52;
+      --accent-blue: #2563eb;
+      --accent-blue-soft: #eff6ff;
+      --accent-red: #dc2626;
+      --accent-red-soft: #fef2f2;
+      --accent-green: #059669;
+      --accent-green-soft: #ecfdf5;
+      --accent-amber: #d97706;
+      --accent-amber-soft: #fffbeb;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 1px 2px rgba(22, 22, 20, 0.05), 0 4px 14px rgba(22, 22, 20, 0.04);
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent-blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--ink);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .brand-icon::after {
+      content: "";
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--accent-red);
+    }
+
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .conn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+    }
+
+    .conn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #9ca3af;
+    }
+    .conn-dot.online { background: var(--accent-green); }
+    .conn-dot.busy { background: var(--accent-amber); }
+
+    /* Buttons & Inputs */
+    button, .btn {
+      font-family: var(--font-sans);
+      font-size: 0.86rem;
+      font-weight: 600;
+      min-height: 42px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+
+    button:hover:not(:disabled) { background: var(--surface-alt); }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+    .btn-primary:hover:not(:disabled) { background: #2d2d29; }
+
+    .btn-blue {
+      background: var(--accent-blue);
+      color: #ffffff;
+      border-color: var(--accent-blue);
+    }
+    .btn-blue:hover:not(:disabled) { background: #1d4ed8; }
+
+    .btn-red {
+      background: var(--accent-red);
+      color: #ffffff;
+      border-color: var(--accent-red);
+    }
+    .btn-red:hover:not(:disabled) { background: #b91c1c; }
+
+    .btn-soft-red {
+      background: var(--accent-red-soft);
+      color: var(--accent-red);
+      border-color: #fecaca;
+    }
+    .btn-soft-red:hover:not(:disabled) { background: #fee2e2; }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      font-family: var(--font-sans);
+      font-size: 0.88rem;
+      min-height: 40px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      width: 100%;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--ink);
+      cursor: pointer;
+    }
+
+    /* Main Container & Grid */
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .banner-warning {
+      display: none;
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      background: var(--accent-amber-soft);
+      border: 1px solid #fde68a;
+      color: #92400e;
+      font-size: 0.88rem;
+      font-weight: 500;
+    }
+
+    .tracker-banner {
+      display: none;
+      padding: 14px 18px;
+      border-radius: var(--radius);
+      background: var(--accent-red-soft);
+      border: 2px solid var(--accent-red);
+      color: #7f1d1d;
+      box-shadow: var(--shadow);
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .tracker-banner.active { display: flex; }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .grid-main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .card-sub {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+    }
+
+    /* Uploader & EPD Bezel */
+    .epd-bezel {
+      background: #1d1d1b;
+      padding: 14px;
+      border-radius: 14px;
+      border: 2px solid #2f2f2b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .epd-screen-frame {
+      width: 100%;
+      max-width: 500px;
+      background: #ffffff;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 2px solid #090908;
+      position: relative;
+    }
+
+    #previewCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 250 / 122;
+      image-rendering: pixelated;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .epd-bezel-meta {
+      width: 100%;
+      max-width: 500px;
+      display: flex;
+      justify-content: space-between;
+      color: #a8a498;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      padding: 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent-blue);
+      background: var(--accent-blue-soft);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip-btn {
+      min-height: 34px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-family: var(--font-mono);
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+    }
+    .chip-btn.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    .progress-wrap {
+      display: none;
+      margin-top: 10px;
+    }
+    .progress-wrap.active { display: block; }
+    .progress-track {
+      height: 8px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-blue);
+      transition: width 0.15s ease;
+    }
+    .progress-label {
+      margin-top: 4px;
+      font-size: 0.76rem;
+      font-family: var(--font-mono);
+      color: var(--ink-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Telemetry Stats */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 520px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .kpi-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+    .kpi-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+    .kpi-val {
+      font-size: 0.96rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      margin-top: 2px;
+    }
+
+    .stat-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .stat-row {
+      display: grid;
+      grid-template-columns: 62px 1fr 44px;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+    .bar-bg {
+      height: 10px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .bar-fg {
+      height: 100%;
+      background: var(--ink);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+    .bar-fg.red { background: var(--accent-red); }
+    .bar-fg.green { background: var(--accent-green); }
+
+    .brand-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .brand-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+      text-align: center;
+      background: var(--surface);
+    }
+    .brand-name { font-size: 0.7rem; color: var(--ink-muted); font-weight: 700; }
+    .brand-count { font-size: 1.05rem; font-weight: 800; font-family: var(--font-mono); }
+
+    /* Slideshow */
+    .slide-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .slide-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .slide-thumb {
+      width: 100%;
+      aspect-ratio: 250 / 122;
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      image-rendering: pixelated;
+      object-fit: contain;
+    }
+
+    .slot-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .slot-chip {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px;
+      text-align: center;
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      background: var(--surface);
+    }
+    .slot-chip.saved {
+      border-color: var(--accent-blue);
+      background: var(--accent-blue-soft);
+    }
+
+    /* Guide & SVG Illustration */
+    .guide-layout {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .guide-layout { grid-template-columns: 1fr; }
+    }
+
+    .guide-legend {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .legend-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      font-size: 0.82rem;
+    }
+    .legend-num {
+      display: inline-grid;
+      place-items: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: #fff;
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      margin-right: 6px;
+    }
+    .legend-num.red { background: var(--accent-red); }
+
+    .mechanics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .mech-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      background: var(--surface);
+      font-size: 0.84rem;
+    }
+    .mech-card h4 {
+      font-size: 0.9rem;
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Log & Toast */
+    .log-box {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      background: #141413;
+      color: #d6d3c9;
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      height: 180px;
+      overflow-y: auto;
+      line-height: 1.55;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 60;
+      background: var(--ink);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(20, 20, 19, 0.52);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      max-width: 400px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    }
+  </style>
 </head>
-
 <body>
-	<script>
-		let bleDevice;
-		let gattServer;
-		let epdService;
-		let rxtxService;
-		let epdCharacteristic;
-		let rxtxCharacteristic;
-		let reconnectTrys = 0;
-
-		function delay(delayInms) {
-		  return new Promise(resolve => {
-			setTimeout(() => {
-			  resolve(2);
-			}, delayInms);
-		  });
-		}
-
-		function resetVariables() {
-			gattServer = null;
-			epdService = null;
-			epdCharacteristic = null;
-			rxtxCharacteristic = null;
-			rxtxService = null;
-			document.getElementById("log").value = '';
-		}
-
-		async function handleError(error) {
-			console.log(error);
-			resetVariables();
-			if (bleDevice == null)
-				return;
-			if (reconnectTrys <= 5) {
-				reconnectTrys++;
-				await connect();
-			}
-			else {
-				addLog("Was not able to connect, aborting");
-				reconnectTrys = 0;
-			}
-		}
-
-		async function sendCommand(cmd) {
-			if (epdCharacteristic) {
-				await epdCharacteristic.writeValueWithResponse(cmd)
-			} else {
-				addLog('服务不可用。蓝牙链接上了吗？')
-			}
-		}
-
-		async function clearScreen(cmd) {
-			addLog('刷屏')
-			await triggerEpdCmd(`00${cmd}`);
-			await triggerEpdCmd('01')
-		}
-
-		async function rxTxSendCommand(cmd) {
-		  if (rxtxCharacteristic) {
-			await rxtxCharacteristic.writeValueWithResponse(cmd);
-		  } else {
-			  addLog('服务不可用。蓝牙链接上了吗？')
-		  }
-		}
-
-		async function upload_tiff_image() {
-			const startTime = new Date().getTime();
-			const buffer = await document.getElementById('tiff_file').files[0].arrayBuffer();
-			const arr = bytesToHex(buffer);
-
-			addLog(`开始上传tiff, 大小 ${arr.length/1024}KB`);
-
-			await sendCommand(hexToBytes("0000"));
-
-			await sendCommand(hexToBytes("020000"));
-
-			const step = 480;
-			let partIndex = 0;
-			for (let i = 0; i < arr.length; i += step) {
-				addLog(`正在上传第${partIndex+1}块. 块大小: ${step + 1}byte`);
-				await sendCommand(hexToBytes("03" + arr.slice(i, i + step)));
-				partIndex += 1;
-			}
-
-			await sendCommand(hexToBytes("04"));
-			addLog(`上传tiff完成，耗时${(new Date().getTime() - startTime)/1000}s`);
-		}
-
-		async function sendBufferData(value, type) {
-			addLog(`开始发送图片模式:${type}, 大小 ${value.length/2/1024}KB`);
-			let code = 'ff';
-			if (type === 'bwr') {
-				code = '00';
-			}
-			const step = 480;
-			let partIndex = 0;
-			for (let i = 0; i < value.length; i += step) {
-				addLog(`正在发送第${partIndex+1}块. 块大小: ${step/2 + 4}byte. 起始位置: ${i/2}`);
-				await sendCommand(hexToBytes("03" + code + intToHex(i / 2, 2) + value.substring(i, i + step)));
-				partIndex += 1;
-			}
-		}
-
-		async function upload_image() {
-			const canvas = document.getElementById('canvas');
-
-
-			const startTime = new Date().getTime();
-
-
-			await sendCommand(hexToBytes("0000"));
-
-			await sendCommand(hexToBytes("020000"));
-
-			await sendBufferData(bytesToHex(canvas2bytes(canvas)), 'bw')
-			await sendBufferData(bytesToHex(canvas2bytes(canvas, 'bwr')), 'bwr')
-
-			await sendCommand(hexToBytes("0101"))
-
-			addLog(`刷新完成，耗时${(new Date().getTime() - startTime)/1000}s`);
-		}
-
-		async function upload_epd_buffer() {
-			const startTime = new Date().getTime();
-			const value = document.getElementById('buffer').value.replace(/(?:\r\n|\r|\n|,|0x| )/g, '');
-
-			addLog(`开始刷新屏幕内存, 大小 ${value.length/1024}KB`);
-
-			await sendCommand(hexToBytes("0000"));
-
-			await sendCommand(hexToBytes("020000"));
-
-			await sendBufferData(value, 'bw');
-
-			await delay(150);
-
-			await sendCommand(hexToBytes("0101"))
-
-			addLog(`刷新完成，耗时${(new Date().getTime() - startTime)/1000}s`);
-		}
-
-		async function setTime() {
-			const { unixNow, localeTimeString, year, month, day, week } = getUnixTime();
-
-		  	addLog("时间设置为: " + localeTimeString + " : dd" + intToHex(unixNow, 4));
-		  	await rxTxSendCommand(hexToBytes('dd' +
-					[intToHex(unixNow, 4), intToHex(year, 2), intToHex(month, 1), intToHex(day, 1), intToHex(week, 1)].join('')));
-
-			await rxTxSendCommand(hexToBytes('e2'))
-		}
-
-		async function triggerRxTxCmd(cmd) {
-			addLog(`发送指令: ${cmd}`)
-			await rxTxSendCommand(hexToBytes(cmd));
-		}
-
-		async function triggerEpdCmd(cmd) {
-			addLog(`发送指令: ${cmd}`)
-			await sendCommand(hexToBytes(cmd));
-		}
-
-		function disconnect() {
-			resetVariables();
-			addLog('链接已断开.');
-			document.getElementById("connectbutton").innerHTML = '链接';
-		}
-
-		async function preConnect() {
-			if (gattServer != null && gattServer.connected) {
-				if (bleDevice != null && bleDevice.gatt.connected)
-					bleDevice.gatt.disconnect();
-			}
-			else {
-				reconnectTrys = 0;
-				bleDevice = await navigator.bluetooth.requestDevice({ optionalServices: ['0000221f-0000-1000-8000-00805f9b34fb', '00001f10-0000-1000-8000-00805f9b34fb', '13187b10-eba9-a3ba-044e-83d3217d9a38'], acceptAllDevices: true });
-				await bleDevice.addEventListener('gattserverdisconnected', disconnect);
-				try {
-					await connect();
-				} catch (e) {
-					await handleError(e);
-				}
-			}
-		}
-
-		async function connectRXTX() {
-			rxtxService = await gattServer.getPrimaryService('00001f10-0000-1000-8000-00805f9b34fb');
-			addLog('> 找到串口服务');
-
-			rxtxCharacteristic = await rxtxService.getCharacteristic('00001f1f-0000-1000-8000-00805f9b34fb');
-			addLog('> 串口服务已链接');
-		}
-
-		async function reConnect() {
-			connectTrys = 0;
-			if (bleDevice != null && bleDevice.gatt.connected)
-				bleDevice.gatt.disconnect();
-			resetVariables();
-			addLog("重新链接");
-			setTimeout(async function () { await connect(); }, 300);
-		}
-
-		async function connect() {
-			if (epdCharacteristic == null) {
-				addLog("正在链接: " + bleDevice.name);
-
-				gattServer = await bleDevice.gatt.connect();
-				addLog('> 找到GATT服务器');
-
-				epdService = await gattServer.getPrimaryService('13187b10-eba9-a3ba-044e-83d3217d9a38');
-				addLog('> 找到可用服务');
-
-				epdCharacteristic = await epdService.getCharacteristic('4b646063-6264-f3a7-8941-e65356ea82fe');
-				addLog('> 服务已连接');
-
-				await epdCharacteristic.startNotifications();
-
-				epdCharacteristic.addEventListener('characteristicvaluechanged', (event) => {
-					console.log('epd ret', bytesToHex(event.target.value.buffer))
-					const count = parseInt('0x'+ bytesToHex(event.target.value.buffer));
-					addLog(`> [来自屏幕]: 收到${count} byte数据`);
-				});
-
-				document.getElementById("connectbutton").innerHTML = '断开';
-				await connectRXTX();
-			}
-		}
-
-		function setStatus(statusText) {
-			document.getElementById("status").innerHTML = statusText;
-		}
-
-		function addLog(logTXT) {
-			const today = new Date();
-			const time = ("0" + today.getHours()).slice(-2) + ":" + ("0" + today.getMinutes()).slice(-2) + ":" + ("0" + today.getSeconds()).slice(-2) + " : ";
-
-			const dom = document.getElementById("log");
-
-			dom.innerHTML += time + logTXT + '<br>';
-			dom.scrollTop = dom.scrollHeight;
-		}
-
-		function getUnixTime() {
-			const hourOffset = document.getElementById('hour-offset').value;
-		  	const unixNow = Math.round(Date.now() / 1000)+(60*60*hourOffset)  - new Date().getTimezoneOffset() * 60;
-
-			const date = new Date((unixNow + new Date().getTimezoneOffset() * 60)*1000);
-		  	const localeTimeString = date.toLocaleTimeString();
-
-			return {unixNow, localeTimeString, year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate(), week: date.getDay() || 7}
-		}
-
-		async function update_image () {
-			const image_file = document.getElementById('image_file');
-			if (image_file.files.length > 0) {
-				const file = image_file.files[0];
-
-				const canvas = document.getElementById("canvas");
-				const ctx = canvas.getContext("2d");
-
-				const image = new Image();
-				image.src = URL.createObjectURL(file);
-				image.onload = function(event) {
-					URL.revokeObjectURL(this.src);
-					ctx.drawImage(image, 0, 0, image.width, image.height, 0, 0, canvas.width, canvas.height);
-					convert_dithering()
-				}
-			}
-		}
-
-		function get_position(canvas, x, y){
-			let rect = canvas.getBoundingClientRect()
-			return {
-				x: x - rect.left * (canvas.width/rect.width),
-				y: y - rect.top * (canvas.height/rect.height)
-			}
-		}
-
-		function clear_canvas() {
-			if(confirm('确认清除屏幕?')) {
-				const canvas = document.getElementById('canvas');
-				const ctx = canvas.getContext("2d");
-				ctx.fillStyle = 'white';
-				ctx.fillRect(0, 0, canvas.width, canvas.height);
-			}
-		}
-
-		function convert_dithering() {
-			const canvas = document.getElementById('canvas');
-			const ctx = canvas.getContext("2d");
-			const mode = document.getElementById('dithering').value;
-			if (mode.startsWith('bwr')) {
-				ditheringCanvasByPalette(canvas, bwrPalette, mode);
-			} else {
-				dithering(ctx, canvas.width, canvas.height, parseInt(document.getElementById('threshold').value), mode);
-			}
-		}
-
-		document.body.onload = () => {
-			setInterval(() => {
-				const { localeTimeString, year, month, day, week } = getUnixTime();
-				document.getElementById('time-setter').innerText = `设置时间为：${year}-${month}-${day} ${localeTimeString} 星期${week}`;
-			}, 1000);
-
-			const canvas = document.getElementById('canvas');
-			const ctx = canvas.getContext("2d");
-			ctx.fillStyle = 'white';
-			ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-			let is_allow_drawing = false;
-			let is_allow_move_editor = false;
-			const image_mode = document.getElementById('canvas-mode');
-			const paint_size = document.getElementById('paint-size');
-			const paint_color = document.getElementById('paint-color');
-			const editor = document.getElementById('edit-font');
-			const font = document.getElementById('font');
-			document.getElementById('dithering').value = 'bwr_Atkinson';
-			image_mode.value = 'paint';
-			paint_color.value = 'black';
-			font.value = '黑体';
-
-			editor.onmousemove = function (e) {
-				editor.style.fontSize = `${paint_size.value * 10}px`;
-				editor.style.color = paint_color.value;
-				editor.style.fontFamily = font.value;
-				editor.style.fontWeight = 'bold';
-
-				if (is_allow_move_editor) {
-					const {x, y} = get_position(canvas, e.clientX, e.clientY);
-					if (x < 0 || y < 0 || x > canvas.width || y > canvas.height) {
-						return;
-					}
-
-					editor.style.left = `${e.clientX-20}px`;
-					editor.style.top = `${e.clientY-20}px`;
-
-				}
-			}
-
-			editor.onmousedown = function (e) {
-				is_allow_move_editor = true;
-			}
-
-			editor.onmouseup = function (e) {
-				is_allow_move_editor = false;
-			}
-
-			document.getElementById('update-text').onclick = function () {
-				if (!editor.value.length) {
-					alert('请先输入文字');
-					return;
-				}
-				editor.style.display = 'none';
-				ctx.beginPath();
-				ctx.font = `bold ${paint_size.value * 10}px ${font.value}`;
-				ctx.fillStyle = paint_color.value;
-				const {x, y} = get_position(canvas, parseInt(editor.style.left), parseInt(editor.style.top) + paint_size.value * 10);
-
-				ctx.fillText(editor.value, x, y);
-			}
-
-			image_mode.onchange = function (e) {
-				if (image_mode.value === 'font') {
-					document.getElementById('update-text').style.display = 'inline-block';
-					document.getElementById('font').style.display = 'inline-block';
-
-					editor.style.display='block';
-					editor.style.left = `${e.clientX}px`;
-					editor.style.top = `${e.clientY}px`;
-					return;
-				}
-				document.getElementById('update-text').style.display = 'none';
-				document.getElementById('font').style.display = 'none';
-				editor.style.display='none';
-			}
-
-			paint_size.onchange = function () {
-				if (image_mode.value === 'font') {
-					editor.style.fontSize =  `${paint_size.value * 10}px`;
-				}
-			}
-
-			paint_color.onchange = function () {
-				if (image_mode.value === 'font') {
-					editor.style.color = paint_color.value;
-				}
-			}
-
-			font.onchange = function () {
-				if (image_mode.value === 'font') {
-					editor.style.fontFamily = font.value;
-				}
-			}
-
-			canvas.onmousedown = function(e) {
-				let ele = get_position(canvas, e.clientX, e.clientY)
-				let { x, y } = ele
-
-				switch (image_mode.value) {
-					case 'paint':
-						is_allow_drawing = true;
-						ctx.beginPath();
-						ctx.moveTo(x, y);
-						break;
-					case 'font':
-						editor.style.display='block';
-						editor.style.left = `${e.clientX}px`;
-						editor.style.top = `${e.clientY}px`;
-						editor.style.fontSize = `${paint_size.value * 10}px`;
-						editor.style.color = paint_color.value;
-						editor.style.fontFamily = font.value;
-						editor.style.fontWeight = 'bold';
-
-						break
-					default:
-						break;
-				}
-			};
-
-			canvas.onmousemove = (e) => {
-				let ele = get_position(canvas, e.clientX, e.clientY)
-				let { x, y } = ele;
-				switch (image_mode.value) {
-					case 'paint':
-						if (is_allow_drawing) {
-							ctx.lineWidth = paint_size.value;
-							ctx.strokeStyle=paint_color.value;
-							ctx.lineTo(x, y);
-							ctx.stroke();
-						}
-						break;
-					case 'font':
-						break;
-
-					default:
-						break;
-				}
-			}
-
-			canvas.onmouseup = function() {
-				switch (image_mode.value) {
-					case 'paint':
-						is_allow_drawing = false;
-						break;
-
-					case 'font':
-						editor.focus();
-						is_allow_move_editor = false;
-						break;
-
-					default:
-						break;
-				}
-			}
-
-			canvas.onmouseleave = function () {
-				if (image_mode.value === 'paint') {
-					is_allow_drawing = false;
-				}
-			}
-		}
-	</script>
-	<h2>电子价签蓝牙控制器<a style="margin-left: 130px;" href="uart_flasher.html">串口升级</a><a href="ATC_TLSR_PaperBLEcontrol.html">蓝牙OTA升级</a>
-	</h2>
-
-
-	<button id="connectbutton" type="button" onclick="preConnect();">链接</button>
-	<button type="button" onclick="reConnect();">重新链接</button>
-	<button type="button" onclick="document.getElementById('log').innerHTML = '';">清空日志</button>
-	<br><br>
-
-	<h3>指令控制</h3>
-	<input type="text" id="cmdTXT" value="0055">
-	<button type="button" onclick="triggerEpdCmd(document.getElementById(&quot;cmdTXT&quot;).value);">发送指令</button>
-	<br>
-	<button type="button" onclick="triggerRxTxCmd('e100')" title="点击该按钮，然后上传图片。图片将永久显示到屏幕上">设置为图片模式</button>
-	<button type="button" onclick="triggerRxTxCmd('e101')" title="点击该按钮, 切换为时钟模式">设置为时钟模式1</button>
-	<button type="button" onclick="triggerRxTxCmd('e102')" title="点击该按钮, 切换为时钟模式">设置为时钟模式2</button>
-	<button type="button" onclick="clearScreen('00')">清屏全黑</button>
-	<button type="button" onclick="clearScreen('ff')">清屏全白</button>
-	<button type="button" onclick="triggerEpdCmd('0101')">刷新屏幕(图片模式全屏更新)</button>
-	<button type="button" onclick="triggerEpdCmd('0100')">刷新屏幕(图片模式局部更新)</button>
-	<br><br>
-
-	<h3>上传图片到屏幕</h3>
-	<input type="file" id="image_file" onchange="update_image()" accept=".png,.jpg,.bmp,.webp">
-	抖动算法：
-	<select id="dithering" title="抖动算法">
-		<optgroup label="黑白">
-			<option value="none">二值化</option>
-			<option value="bayer">bayer</option>
-			<option value="floydsteinberg">floydsteinberg</option>
-			<option value="Atkinson">Atkinson</option>
-		</optgroup>
-		<optgroup label="黑白红多色">
-			<option value="bwr_floydsteinberg">黑白红floydsteinberg</option>
-			<option value="bwr_Atkinson">黑白红Atkinson</option>
-		</optgroup>
-	</select>
-	阈值:
-	<input type="number" max="255" min="0" value="125" id="threshold">
-	<button onclick="update_image()">重新加载</button>
-	<br>
-
-	<div id="canvas-box">
-		<div id="tool-box">
-			模式：
-			<select id="canvas-mode">
-				<option value="paint">画笔</option>
-				<option value="font" title="输入完成后 点击：保存文本框">输入文字</option>
-			</select>
-			画笔/文字大小：
-			<input type="number" max="13" min="1" step="1" value="3" id="paint-size">
-			画笔颜色：
-			<select id="paint-color">
-				<option value="red">红色</option>
-				<option value="white">白色</option>
-				<option value="black">黑色</option>
-			</select>
-
-			<select id="font" title="字体" style="display: none;">
-				<option value="微软雅黑">微软雅黑</option>
-				<option value="黑体">黑体</option>
-				<option value="仿宋">仿宋</option>
-				<option value="宋体">宋体</option>
-				<option value="楷体_GB2312">楷体_GB2312</option>
-				<option value="华文行楷">华文行楷</option>
-			</select>
-			<button id="update-text" style="display: none">保存文本框</button>
-			<button onclick="clear_canvas()">清屏</button>
-		</div>
-		<input id="edit-font" style="max-width: 296px; position: absolute; border: black solid 1px;background-color: rgba(0,0,0,0);display: none;overflow: auto" />
-		<canvas id="canvas" width="296" height="128" style="border: black solid 1px;"></canvas>
-		<br>
-		<button onclick="upload_image()" style="font-weight: bold">立即上传到屏幕</button>
-		<br>
-	</div>
-
-	<br>
-	<h3>设置时间</h3>
-	<button id="time-setter" onclick="setTime()">设置时间为: </button>	<br>
-	偏移+<input type="number" max="24" min="0" id="hour-offset" value="0" style="width: 40px;">小时
-
-	<div id="tab_image">
-		<br>
-		<h3>屏幕控制</h3>
-		<input type="file">
-		<button type="button" onclick="upload_epd_buffer();">上传图片到显示器内存</button>
-		<br>
-		<textarea id="buffer" rows="10" cols="90">00240219fffed5094098000000000000828ab4897f6b6aa129420000000a824008290042f7db6a8884a89248000554141244aa567e255624281440012490a10000d2400c790aa2a901020010000082822a091112554a954250480880000454500006490e4110097908802402a950a90a55724250041552a821008014020055400000205510420480010800a0000154105aa97008a111211088000aa000002982285444201404080200000550201240482a80a88042a000080800aa0002a814220400020128020a202005520080044108002000400228008020220a40000014420000000400805501001aa9040400010900000000000002441164ab4000012800000000000002900026aaa5100012014248008000040015203b5556422048000400020400104040034d52291909000000004000204000955ca9a954aaa0000200000000000000225655440220000000000000000000040bfad2bad0a4088080200000000200103edd1ad50500001012020000110001411bf569b892810000000002044000000e7f6e98ee0810248005e000010008050097dbaebba08000024a9500000000202f5d7555de55020008154000104493c2801fddb56a30882240ba9400012101e1af776b6db9670000084a50000044ebe923ddf6dad48a000023da9501001cc7cc477badb774a0088901baaa00159d61cc54ed76ddca1020000bd94900505effdd41bedb6b6142000096b6a40a866ec7ec40f5adbda00001222ad555c12915eff84ffed6d6c2504000153aaa6094abefffc35b7b6d820204047aca9448c241ffbad0fdadb748900010ed5552203b55ffffd476d6ddd2802041fb5555948ca8fbff63bf6b6b13120202beaaaa4011056ffe773dbdbd6620000af6aaaaac016177ff9fdad6d78d691003ddaaa921c2a9d7ff5f7f5b7a0cf80116f755555498970bfe5feaeda90ada400b5fd5544299214fff9dfb56dcb5fd042d556aa24d4c0493efffb6fb760ad5001adfaa5512149a0afffffdadac55fb10ab7df552c95a2153fffeef56f6116c0035f6954952c449157ffffdfbba54d5023ebffaaa804a595afdfff756d6a97a207eaed5545688068f3fff7eef7b1554043f5b564a2126a9487bfdff5ad4292b407def5eaa144905051dbfedef7b74e8503f3556ab49242820f6fffeb5aa75a6207dfeaaa4248a228a2bfff5bb7c54aa813eab555550a1085177fffed684b3a4003dbd755584cd350b9bfff5bda5eea5243fa79aaa20aa8a246dffbeeb572595003f596abd24528293abfdeb49459749403eed2a8b09a5490577dff92c26dca4121faaaab7418a28a5af7fe5438bab52801d55655d10645152daf79558a2ed95280faab52b624610ab6b5caaad53aa950207d56aad08024244b5555552a5d51488277ad52702100811a54aaaad728ac64003ed6a92584025996ab55552fb25699103ffaa570029054db4aaaabff912954409f5d55100000496bf956adffa0aa52823fab54e220424aaddf5b5bff8868aa000fb5ab300408277621495fff8d2555240edd54a0002009ab9d6d7dff902455400756ab512082455fe1253bff80550a1042b56ca002016965fa29bbff90624a810555b55000088126ffcebdfed6480a481eca42511000a4ab7fc17fffba6013205ba2fda001201115fd74bbfbae00808a5ee9052000104601efda1bee7b9105a92bb27bd209422495beb749bddefcf294beec0da020a08853ffdda7f377bff1614aba9ba000a2025beab6d08eddefd9282f4d2ab0004a2457bf6f55fbf77b7d914af2974002008a1bd5dac35ebdeffee12fbaa6b090242356ff774eebd7bdeed282ee16a00040413bb7bbebbefeffbf082b5ab552110129affded4debb7d6fc5e00a054a4080422fb6fb79ebddd7ff7ba42ab2ea02210054ffefad7d777fbbfdd1aa8b55404408a6b7bef5afddedefffe65546ab04520354beffabf5777f7f6f50007db5122a40a137fb7aafddd5fbff2a685b5700061046eddf53faf7ffaffd19507daa11280522177d55575d5bff6dc86d2edd0480880455f746ddf7fed17beb543ab6020a28db81ff8deebdab7fb7e4aa1f6b2848400777bd4777d77effd769b41add000405143bf785bafbedffa9ecd51f761090a0f62fdedf6f547deef5f6544baf0040112ebf7db5daf0177bbf77550ed540021937dffeeeefa01d6fbfbf549fa724044c7b5dd77b7a802da997dbaa8eab00840b7ffffbadaf001bf665eb8a875540104bf5ff6d77f5017d7ff07dca15ea040121db6dfbdd5e006fb7d695c58f6a400081fbffdeb7ea0857df626ce27d0a092425fffff5ed5c00eea78bff75faf5000191ffdb7b5bf6017f7d5fe1aff3ba4002043effd77d5e10bdaabdae3fc36e1048a2b7fffdd7ea0037ab6f55bf07fb4009b16feed6babe006f7fd895fd415d01020419fffbefd701e5ffaeabf637f64051495dfbfcb57a059a6adf5779515a00580273bfb73faf8067bdbf93e059eb044ca86fffffc57ac00fcaffe5d4a1b4007e8aeff6fdf9dfe01afff7e048215a103fdcf5dfefb6b5521fffbef99289aa013ff8ffffffff4bfdf6aafbfe8810d5025dfafffdbb6af4b77fffeffaa54aba131fe67fbfffffbe9ddbffff2ec000c9082ffdfdf7dfdaebe2faad1df33c40502207fdfffefb7f7ebd177e4afdd710de0297feffffeff5abefe9d57afe77486b119fffffffffdefebafff8ff771db4fd0a7fffffffbef7abefaa7eaf1b96d22aa51ffffffffffafebdffaff3edf7287f153fffffffffaf57ef6fdbfdced1d66aa55ffffffffbfbfabbfad7fafeb3b835555fffffffff7d5feeaff7fdef067236955fffffffffefeabbff77feeff2fa5b555ffffffff7fd7feedbdfdd7e35f835aabffffffffeefaabffef7fef75f843a555ffffffffffdffea0117fef37e762faaafffffffffb6aab154a7fe7f5aa875555dffffff77ffff0aaa95bd76edde1daaa7fffffdfffd50a91253f56fd56a3652afffffffffffd4a4c94958f5e8d01baaaffffffbdffa8a552aaaabebc4002d5555dffffddefe5292a494a95d5ea81f95577dfffbdffd4a4a5520f7bfe600355555dfffffdff8a95512952dfff62d1eaaaa5ffefbdfe29552ffffda3754d4175555a7ff7dbf8a5207ffffe12de46a9aa92a5aeffdff55409ffffff41219b50f4aaaabff7bbe492d7fffffe545ccd69a555555bfbdbcaaa4fffdfff23220ea9faaaaaaafbdba4953ffdfeefac954b50a555556dfbdb15497feffffffea92951faaaab557dda52557f73fbfffaa55250a54a5556fdc14aa5fdc7effff4548924f4aaaaab7d14a92bffaffffbf54a6a915aaaaab5be829557ef2fbfefb5291244e555555af055524efebfffbff4a54928b529556b4488954fef5ffffffa955290ea820aad1455493f8f1dfdfff9524c54b454a2aaaa892abf5fafeffff24aa2a4d12aa954a264a4be5fafffff79281542694494925f15557cbedffffdfca6e490742a4a453faa4afabfffbfeffc29120558915124bfa528fd7fffff7ffe8a4aa8660a4a9571a955fcbffefdfffe208904b9a0005261a492eefdfbffffff8a0a286492a9253b9549fe3fefffffdfc0b292b55400129f5255ff7ffff7fefdf208086aaa8a54449555ff3f3ffff7fff882408552b522b24893fffa7fdfdffffe20905495555a8aaa4bdffd3f7fffffbfda0025552244552553fdfd7dfffff7ffed00aaa9ff2aa4a9577ffaffff7fdfffb6a241457f5252952bfffa7fffff7feedb00281fff2c94a493fedd7ffdfdff7fed08a6e8bf41412aabf67cf7f7ffffffea205927fe9458924bfd7e5f7ff7ffffdd02254efe5520a927d8febffffffffdeb08953fff4a90955375ff7ffffff777d6404abffe25514917f4ffffffdfdfffdb025482fb5248a4abf2f7fdddffffffed102574ae95252a93f5fffffffeffff560485155448a49257f4fff7ffffff7dfb0024d52b2692494bbadfbffffbfdf7d5248aaaa951555527fd7d9fbbbff7ffad002525552a4924abfcbf5fffffdffff70104aaaa49249293fe7e5effffffff55249554aaa555554bbffebffffeffdfad800aaa00149248abfffd3ff777ff7db6824a41552a452a93f7f6bfdffffdff5a812d2a4a915ea549ffde7bffffeffe82510e49244abb522bfeff3fffffbff858042924aaa4619555dfff5f7eeeffe5452088aa9112b1a491ff9f9dfbffffca50520d124a427b924afb5fdffffffda50a08784928113faaaaef3ffffffff790a8945e0482849f49247e9dffdfbbbe5544216f5028204a5492be5ff6fdfffe9495045bc900aa2292a97f5fdffffffd4a22406efc95548849149e9f7ff7fdec212914bfb755540104425f5defdfdffaacca404bfd556b5421092f8fc77fffb9422492ded6aaad0008405dd7b7ff7df89942416ffd5555c4421207cb8ffdf7f245294bbb6eaaaa702080a7f3eff7fff9349406dffaaaab99042a017b96dfffb08a41236dad5554d6228051bfcbffdee9512805affa95575a8012046ae3ff7fd80a92275b6d5559696240912bbbfdfb6ca04083bff55556ad8c14041568d7edaa0a0806ddbd2aaaa96e815086af6d56b520824f7feea955b594e40221d555b55a84280badbb5aaaaccaa1200835b6add770b08ebfed5d56d55e700a821adad6baaf402ddef6aeaab18aad40208356bad5b5400f7fddf7daad5674148a005b5556d50235dff75d6ed2db5e80002005ef6b5000177eddf7fb5b4d6b92a90a400098880099eff77eaeaa955d40004012100232882ebffdd7fbb2db6bf49212804490f0003b6faf7dbead4d36a80484140002520157bffbef6f5756db7ea02081554ae0087adfff7bfbb59b6dd7890824001d45c0aeaeeddedd5555577af0a280926b83447dbffff7f6dabb7adfde081200dedd60fafff77d5eab55af6affe0404f75d580d76fdfdffb5aeed5bf56ff1555afdb43f6fffdf6eeab557bd5ffaafaab753502af5f777fbbb56dad7edbdbadadaa92277bafffedfed6b6d6977d6d5556b5688dfedfdeffab5ad57b6bd7b6d5aaaaa40aaf7efbddff555bad8d7adb555564513f7aafffffb6d6ed6adbb5ed6b555b2a2bd7dfef76ed5b56dd5adfb5bd52aba87efaafffffdb6ab5b2a6b2dad755aa50d5ed6ffddf75aadb6d696b6e8daad500ff76ffbffddd5756db9d557576d2aac9f7dbafffffeab56db155551695aaa442ab56dfffeebd55b6dd2540da4e9d450b7db77fff7beb5aab6a9354ae4aaab202ef6daffdffdaab5aba54a96b1575481ff5ae7f77eeead56dd54382a5aa8a202bded2affffbf55b56b92b565aadc4aa76fb6ddfffbfb56adb6683b3aaaab1445beeb75efbf6f6ad6da920db6aa8ab50b55bdaafdeffb555b5652b6552a2b5215afd6fddf7ddeab6abb44a5554b0dd416f56f6bfbefff5aadd6bad42d54b521755ba9ddfebef555555b46a652ab15447bed56bff7f7beaadb6dbf34a92adb10eddd596afeddfad6adb6aad468aa9621ffedaeb7fff7dd5ad55b1d94fa2b2a035fb693d5f6bd75556dadca515aaa9545bbfad4a9ffeefd56b6f6af447ea5550aeff52ad4ffb55555ab5bf56a96aaaa57bfdede52fdfaaab5556d5f575d5555557ffb6ba9efab55aaddb6eba7aea95295adaed5d4ffe97aad6adb7d96faa656a57fff766afeb6d6b6ad6daed3daa9192b9555b5adfffb7aaad7ab77eb7d52d4a56ffe9f54eed7dd556abdbabff5452295b56beb6afffaeb5b5ad6dfedbd549554abbd54baffdb7d6aadb5b5755eb4524abaa2b6eadffdd756eb5b7fdb5555292aadaeadb5fef77dbb5dedd575555124a556b55768affbdeed5536dfeaaaa8929abbead92adbeef7bf6bdb756a95524a5accd5554abfbfbaf7b56dafb6a524a95d75354925defb6fbdaeb6faea954255279daaa4c877fffdeff5ab5fbaaaa29295eaad5b25dfeedf7db6ddead524aa54557ef6d2a9fefff5dfdb6b5d5a9525554ad77b2d54f7fd5ff6f55db5aa548954937ddd5525bfbfff7fdeeb7eaa9552524ad6eeea94fff6f7ddfb5dd2d54a255b557b75ba52f7ffbfff6d6abd48a910b57aadbecb5bdeddfdedfb5f6556aaaaad5556d56dc5ffff77bfedb2daa9544576bd6d5557667fffdfffbaddb2a552aaaaeab7aa6d542ddb7ff6fd6b6a95542adfebdadb5491bfffffbff7b6fa52ab4b757aa56ad245577dbefbd95ba9552555dfacabb6aaa85df7fbef76d6da94aaa56aeb54aa4a564bdffffffd6d7a55552abb6d5b552a82557feffdaeb7a92aa4ab6cb6d554d15449ffbffffbad7ea4929576256aeb2a5255feffbfed76d7555555abdd2bb55129536ffffb76ab7a292aaabcabb6baea444bfffefffaddafc495554b7d56edba9555bffbffeb6bd12a556afb555b6ad6a852fbdfff75b6ada11555adaaabb76ea14bff7fedd6adaada4aaadaad4ad5ba9555dfffffaadad5552ab56ab6aafaa6d552fdff7fb6af2d5a954ab54955557aaa4af7f7fed5b5b5ad2aaaad556a574aaa553fdff75adaaab495555555452aae55a8bffddf56aead56492aaaa932ad75aa4aadb7ff6b7252a91295555589555554555fbafd55592a4488492deaaaaaaaa64ab68add5ad54d2a2324aa555d555552524eb57aab5aa54114956a9aa5556a195552aaab6d694a94a2c95556ab55a9464aaaa55555aa55200925555b55554429</textarea><br>
-		<br>
-	</div>
-
-	<div id="log-box" style="position: absolute; right: 10px; top: 0px; width: 500px;height:50%;">
-		日志：
-		<br>
-		<div id="log" style="width: 100%; height: 100%; overflow: scroll; border: solid 1px; padding: 20px;">
-
-		</div>
-	</div>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M5 9l2-5 4 3h2l4-3 2 5c1 2 1 6-1 8-2 2-4 3-6 3s-4-1-6-3c-2-2-2-6-1-8z"/>
+            <circle cx="9.5" cy="12" r="1" fill="currentColor"/>
+            <circle cx="14.5" cy="12" r="1" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">E-Ink Cat Studio</div>
+          <div class="brand-sub">Hanshow Stellar 250x122 BWR · BLE Companion</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="conn-pill" id="connPill">
+          <span class="conn-dot" id="connDot"></span>
+          <span id="connText">Disconnected</span>
+        </div>
+        <button id="connectBtn" class="btn-blue" onclick="toggleConnect()">Connect Tag</button>
+        <button id="returnMainBtn" class="btn-primary" onclick="returnToTamagotchi()" title="Stop Photo or Slideshow Mode and return to the Tamagotchi screen">Return to Tamagotchi</button>
+        <button onclick="syncTimeAndDate()" title="Sync clock, day of week, and dd-mm-yyyy date">Sync Time & Date</button>
+        <a href="uart_flasher.html" class="btn btn-sm" style="text-decoration:none;">UART Flasher</a>
+        <a href="ATC_TLSR_PaperBLEcontrol.html" class="btn btn-sm" style="text-decoration:none;">Legacy OTA</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="bleSupportWarn" class="banner-warning">
+      Web Bluetooth is not available in this browser context. Use Chrome or Edge on desktop/Android over HTTPS or localhost to connect directly to your tag.
+    </div>
+
+    <div id="trackerAlertBanner" class="tracker-banner">
+      <div>
+        <div style="font-weight:800;font-size:1rem;" id="trackerAlertTitle">TRACKER DETECTED NEARBY</div>
+        <div style="font-size:0.86rem;margin-top:2px;" id="trackerAlertDetail">Waiting for telemetry...</div>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:0.85rem;font-weight:700;" id="trackerAlertMeta"></div>
+    </div>
+
+    <div class="grid-main">
+      <!-- LEFT COLUMN: Photo Mode Uploader & Canvas Studio -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Photo Mode & Image Studio</div>
+            <div class="card-sub">Smart 250x122 Black / White / Red dithering + timed or permanent display</div>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:0.78rem;color:var(--ink-muted);" id="pixelStats">250 x 122 px</div>
+        </div>
+
+        <div class="epd-bezel">
+          <div class="epd-screen-frame">
+            <canvas id="previewCanvas" width="250" height="122"></canvas>
+          </div>
+          <div class="epd-bezel-meta">
+            <span>HANSHOW STELLAR 2.13" BWR (250x122)</span>
+            <span id="previewTimeLabel">--</span>
+          </div>
+        </div>
+        <!-- Hidden 250x128 stride canvas matching hardware 4000-byte RAM layout -->
+        <canvas id="epdPackCanvas" width="250" height="128" style="display:none;"></canvas>
+
+        <div style="margin-top:14px;display:flex;flex-direction:column;gap:12px;">
+          <div id="dropzone" class="dropzone" onclick="document.getElementById('imageInput').click()">
+            <input type="file" id="imageInput" accept="image/*" style="display:none;" onchange="handleImageUpload(this.files[0])" />
+            <div style="font-weight:700;font-size:0.9rem;">Drop an image here or tap to browse</div>
+            <div style="font-size:0.78rem;color:var(--ink-muted);">Supports PNG, JPG, WebP, BMP, SVG — automatically resized & BWR dithered for 250x122 e-paper</div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="fitMode">Crop & Fit</label>
+              <select id="fitMode" onchange="reprocessSourceImage()">
+                <option value="cover" selected>Fill & Center Crop</option>
+                <option value="contain-white">Fit Whole (White Bars)</option>
+                <option value="contain-black">Fit Whole (Black Bars)</option>
+                <option value="stretch">Stretch to 250x122</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ditherMode">Dither Algorithm</label>
+              <select id="ditherMode" onchange="reprocessSourceImage()">
+                <option value="bwr_Atkinson" selected>BWR Atkinson (Best BWR)</option>
+                <option value="bwr_floydsteinberg">BWR Floyd-Steinberg</option>
+                <option value="Atkinson">B&W Atkinson (Crisp)</option>
+                <option value="floydsteinberg">B&W Floyd-Steinberg</option>
+                <option value="bayer">B&W Bayer 4x4</option>
+                <option value="none">B&W Sharp Threshold</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="invertColors">Tone Options</label>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn-sm" style="flex:1;" onclick="toggleInvert()">Invert</button>
+                <button type="button" class="btn-sm" style="flex:1;" onclick="rotateSource90()">Rotate 90°</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="brightnessRange">Brightness <span id="brightnessVal">0</span></label>
+              <input type="range" id="brightnessRange" min="-80" max="80" value="0" oninput="onAdjustmentChange()" />
+            </div>
+            <div class="field">
+              <label for="contrastRange">Contrast <span id="contrastVal">10</span></label>
+              <input type="range" id="contrastRange" min="-60" max="80" value="10" oninput="onAdjustmentChange()" />
+            </div>
+            <div class="field">
+              <label for="thresholdRange">B&W Threshold <span id="thresholdVal">128</span></label>
+              <input type="range" id="thresholdRange" min="20" max="235" value="128" oninput="onAdjustmentChange()" />
+            </div>
+          </div>
+
+          <!-- Canvas Sketch / Quick Text Bar -->
+          <div style="padding:10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-alt);display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <span style="font-size:0.78rem;font-weight:700;color:var(--ink-muted);">Quick Sketch:</span>
+            <select id="brushColor" style="width:auto;min-height:34px;font-size:0.8rem;">
+              <option value="off">Inspect Only</option>
+              <option value="#000000">Black Pen</option>
+              <option value="#ff0000">Red Pen</option>
+              <option value="#ffffff">White Eraser</option>
+            </select>
+            <select id="brushSize" style="width:auto;min-height:34px;font-size:0.8rem;">
+              <option value="1">1 px</option>
+              <option value="2" selected>2 px</option>
+              <option value="4">4 px</option>
+              <option value="7">7 px</option>
+            </select>
+            <button type="button" class="btn-sm" onclick="clearPreviewCanvas('#ffffff')">Fill White</button>
+            <button type="button" class="btn-sm" onclick="clearPreviewCanvas('#000000')">Fill Black</button>
+            <button type="button" class="btn-sm" onclick="drawSampleCatCard()">Load Sample</button>
+          </div>
+
+          <!-- Photo Mode Timer -->
+          <div style="padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+              <span style="font-size:0.82rem;font-weight:700;">Photo Mode Duration (auto-returns to Tamagotchi when timer expires)</span>
+              <span style="font-size:0.75rem;color:var(--ink-muted);">RF/NFC scanning pauses automatically to save battery</span>
+            </div>
+            <div class="preset-row" id="photoTimerPresets">
+              <button type="button" class="chip-btn active" onclick="setPhotoDurationPreset(0, this)">Permanent</button>
+              <button type="button" class="chip-btn" onclick="setPhotoDurationPreset(30, this)">30s</button>
+              <button type="button" class="chip-btn" onclick="setPhotoDurationPreset(120, this)">2m</button>
+              <button type="button" class="chip-btn" onclick="setPhotoDurationPreset(300, this)">5m</button>
+              <button type="button" class="chip-btn" onclick="setPhotoDurationPreset(900, this)">15m</button>
+              <button type="button" class="chip-btn" onclick="setPhotoDurationPreset(3600, this)">1h</button>
+              <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
+                <input type="number" id="photoCustomSec" min="0" max="604800" value="0" style="width:92px;min-height:34px;font-family:var(--font-mono);" oninput="onCustomPhotoSecInput()" />
+                <span style="font-size:0.78rem;color:var(--ink-muted);">sec</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button class="btn-primary" style="flex:1;min-width:190px;" onclick="uploadAndShowPhoto(true)">Upload & Display Photo</button>
+            <button onclick="updateActivePhotoTimer()" title="Change timer on the currently displayed photo without re-uploading">Update Photo Timer</button>
+            <button onclick="addCanvasToSlideshow()">+ Add Canvas to Slideshow</button>
+          </div>
+
+          <div class="progress-wrap" id="uploadProgressWrap">
+            <div class="progress-track"><div class="progress-fill" id="uploadProgressFill"></div></div>
+            <div class="progress-label">
+              <span id="uploadProgressText">Preparing...</span>
+              <span id="uploadProgressPct">0%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: Live Tamagotchi Telemetry, Brand Breakdown & Controls -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Live Tag Telemetry & Care</div>
+            <div class="card-sub">Synced live via RxTx notifications (`0xC6` + `0xC9` + `0xCA`)</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn-sm" onclick="queryTelemetry()">Refresh Stats</button>
+            <button type="button" class="btn-sm" onclick="forceScreenRefresh()">Force EPD Draw</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">Pet & Stage</div>
+            <div class="kpi-val" id="telPet">--</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Screen Mode</div>
+            <div class="kpi-val" id="telMode">--</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Mood</div>
+            <div class="kpi-val" id="telMood">--</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Battery</div>
+            <div class="kpi-val" id="telBatt">--</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Temp & XP</div>
+            <div class="kpi-val" id="telTempXp">--</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Age / RF / NFC</div>
+            <div class="kpi-val" id="telActivity">--</div>
+          </div>
+        </div>
+
+        <div class="stat-bars">
+          <div class="stat-row">
+            <span>FOOD</span>
+            <div class="bar-bg"><div class="bar-fg green" id="barFood"></div></div>
+            <span id="valFood">--%</span>
+          </div>
+          <div class="stat-row">
+            <span>JOY</span>
+            <div class="bar-bg"><div class="bar-fg" id="barJoy"></div></div>
+            <span id="valJoy">--%</span>
+          </div>
+          <div class="stat-row">
+            <span>ENERGY</span>
+            <div class="bar-bg"><div class="bar-fg" id="barEnergy"></div></div>
+            <span id="valEnergy">--%</span>
+          </div>
+          <div class="stat-row">
+            <span>STRESS</span>
+            <div class="bar-bg"><div class="bar-fg red" id="barStress"></div></div>
+            <span id="valStress">--%</span>
+          </div>
+        </div>
+
+        <!-- RF Crowd & Per-Brand Counters -->
+        <div style="padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-alt);">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <span style="font-size:0.82rem;font-weight:700;">RF Crowd & Per-Brand Device Counters</span>
+            <span style="font-family:var(--font-mono);font-size:0.8rem;font-weight:700;" id="telCrowd">DEV: -- / -- · Peak: -- dBm</span>
+          </div>
+          <div class="brand-grid">
+            <div class="brand-box">
+              <div class="brand-name">APPLE (AP)</div>
+              <div class="brand-count" id="brandApple">--</div>
+            </div>
+            <div class="brand-box">
+              <div class="brand-name">SAMSUNG (SM)</div>
+              <div class="brand-count" id="brandSamsung">--</div>
+            </div>
+            <div class="brand-box">
+              <div class="brand-name">GOOGLE (GG)</div>
+              <div class="brand-count" id="brandGoogle">--</div>
+            </div>
+            <div class="brand-box">
+              <div class="brand-name">OTHER (OT)</div>
+              <div class="brand-count" id="brandOther">--</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--ink-muted);font-family:var(--font-mono);" id="telTrackerFoot">
+            <span>Following alerts: -- · Monitored candidates: -- · Lifetime alerts: --</span>
+          </div>
+        </div>
+
+        <!-- Care Buttons -->
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
+          <button style="flex:1;" onclick="sendRxTxHex('c0')">Pet Cat (+Joy)</button>
+          <button style="flex:1;" onclick="sendRxTxHex('c1')">Give RF Treat (+Food)</button>
+          <button style="flex:1;" onclick="sendRxTxHex('c8')">Scan BLE RF Now</button>
+        </div>
+
+        <!-- Tag Configuration -->
+        <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:0.84rem;font-weight:700;">Tamagotchi & Tag Settings</div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="petNameInput">Pet Name (max 10 chars)</label>
+              <div style="display:flex;gap:6px;">
+                <input type="text" id="petNameInput" maxlength="10" placeholder="MOCHI" />
+                <button type="button" class="btn-sm" onclick="savePetName()">Set</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="ledModeSelect">Heartbeat LED</label>
+              <div style="display:flex;gap:6px;">
+                <select id="ledModeSelect">
+                  <option value="0">Off</option>
+                  <option value="1" selected>Every 30s</option>
+                  <option value="2">Every 10s</option>
+                </select>
+                <button type="button" class="btn-sm" onclick="saveLedMode()">Set</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="crowdLimitInput">Crowd Stress Limit (default 30)</label>
+              <div style="display:flex;gap:6px;">
+                <input type="number" id="crowdLimitInput" min="3" max="255" value="30" />
+                <button type="button" class="btn-sm" onclick="saveCrowdLimit()">Set</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="fullRefreshInput">Full Refresh Interval (min)</label>
+              <div style="display:flex;gap:6px;">
+                <input type="number" id="fullRefreshInput" min="5" max="120" value="30" />
+                <button type="button" class="btn-sm" onclick="saveRefreshInterval()">Set</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:var(--ink-muted);">
+              <span>Clock Offset (h):</span>
+              <input type="number" id="hourOffsetInput" min="-24" max="24" value="0" style="width:70px;min-height:34px;" />
+            </div>
+            <button type="button" class="btn-soft-red btn-sm" onclick="confirmAction('Reset Pet Stats?', 'This resets XP, hunger, happiness, age, and meal counters back to Kitten stage.', () => sendRxTxHex('c7'))">Reset Pet Progress</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- SLIDESHOW & FLASH SLOTS -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Slideshow Manager & 12 Flash Slots</div>
+          <div class="card-sub">Store up to 12 frames in flash (`0x40000`–`0x57FFF`), set per-slide timers (min 5s), and auto-return to Tamagotchi when total time finishes</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <input type="file" id="multiSlideInput" accept="image/*" multiple style="display:none;" onchange="handleMultiSlideFiles(this.files)" />
+          <button type="button" class="btn-sm" onclick="document.getElementById('multiSlideInput').click()">+ Import Images</button>
+          <button type="button" class="btn-sm" onclick="addCanvasToSlideshow()">+ Add Current Canvas</button>
+          <button type="button" class="btn-sm" onclick="sendRxTxHex('e104')">Resume Saved Slideshow</button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-alt);">
+        <div class="field" style="min-width:190px;">
+          <label for="slideshowTotalMode">Slideshow Total Time</label>
+          <select id="slideshowTotalMode" onchange="onSlideshowTotalModeChange()">
+            <option value="0" selected>Loop Forever (0 = no auto-stop)</option>
+            <option value="300">Auto-return after 5 min (300s)</option>
+            <option value="900">Auto-return after 15 min (900s)</option>
+            <option value="1800">Auto-return after 30 min (1800s)</option>
+            <option value="3600">Auto-return after 1 hour (3600s)</option>
+            <option value="custom">Custom total seconds</option>
+          </select>
+        </div>
+        <div class="field" id="slideshowCustomTotalWrap" style="display:none;width:130px;">
+          <label for="slideshowCustomTotalSec">Total Sec</label>
+          <input type="number" id="slideshowCustomTotalSec" min="5" max="604800" value="600" />
+        </div>
+        <div class="field" style="width:130px;">
+          <label for="defaultSlideDur">Default Slide (s)</label>
+          <input type="number" id="defaultSlideDur" min="5" max="86400" value="20" />
+        </div>
+        <div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;">
+          <button class="btn-blue" onclick="uploadAndStartSlideshow()">Upload Slides & Start Slideshow</button>
+          <button class="btn-primary" onclick="returnToTamagotchi()">Stop & Return to Cat</button>
+        </div>
+      </div>
+
+      <div id="slideQueueContainer" class="slide-list"></div>
+
+      <!-- Direct Flash Slot Quick Controls -->
+      <details style="margin-top:14px;">
+        <summary style="cursor:pointer;font-size:0.84rem;font-weight:700;color:var(--ink-muted);">Direct Flash Slot Inspector (Slots 0 – 11)</summary>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;">
+          <span style="font-size:0.82rem;">Target Slot:</span>
+          <select id="directSlotIdx" style="width:110px;min-height:36px;">
+            <option value="0">Slot 0</option><option value="1">Slot 1</option><option value="2">Slot 2</option>
+            <option value="3">Slot 3</option><option value="4">Slot 4</option><option value="5">Slot 5</option>
+            <option value="6">Slot 6</option><option value="7">Slot 7</option><option value="8">Slot 8</option>
+            <option value="9">Slot 9</option><option value="10">Slot 10</option><option value="11">Slot 11</option>
+          </select>
+          <button type="button" class="btn-sm" onclick="saveCanvasToDirectSlot()">Save Current Canvas to Slot</button>
+          <button type="button" class="btn-sm" onclick="displayDirectSlot()">Show Slot on Screen</button>
+          <button type="button" class="btn-sm btn-soft-red" onclick="eraseDirectSlot()">Erase Slot</button>
+        </div>
+        <div class="slot-strip" id="slotStrip"></div>
+      </details>
+    </section>
+
+    <!-- ACTIVITY LOG (COLLAPSIBLE) -->
+    <section class="card">
+      <div class="card-header" style="margin-bottom:10px;padding-bottom:8px;">
+        <div>
+          <div class="card-title">BLE Activity Console</div>
+          <div class="card-sub">Live command confirmations, upload chunks & telemetry events</div>
+        </div>
+        <button type="button" class="btn-sm" onclick="clearLog()">Clear Log</button>
+      </div>
+      <div id="logBox" class="log-box">Ready. Connect your Hanshow Stellar tag to inspect telemetry or upload artwork.</div>
+    </section>
+
+    <!-- ILLUSTRATED TAMAGOTCHI FIELD GUIDE -->
+    <section class="card" id="guideSection">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Tamagotchi Screen Illustrated Guide & How It Works</div>
+          <div class="card-sub">Every indicator on the 250x122 e-ink screen explained, including tracker filtering, partial refresh, and battery design</div>
+        </div>
+      </div>
+
+      <div class="guide-layout">
+        <!-- Crisp Vector Miniature of the 250x122 Screen with Numbered Callouts -->
+        <div>
+          <div style="border:2px solid #1c1c1a;border-radius:10px;background:#1c1c1a;padding:10px;">
+            <svg viewBox="0 0 266 138" width="100%" style="display:block;background:#ffffff;border-radius:4px;" role="img" aria-label="Annotated miniature of the 250x122 Tamagotchi E-Ink Screen">
+              <g transform="translate(8,8)">
+                <!-- Outer screen border 250x122 -->
+                <rect x="0" y="0" width="250" height="122" fill="#ffffff" stroke="#d4d0c5" stroke-width="1"/>
+                <!-- Top bar -->
+                <text x="2" y="8" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">14:32 Fri 05-12-2026 94%</text>
+                <text x="154" y="8" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">*BLE</text>
+                <!-- Tracker Red badge example -->
+                <circle cx="188" cy="4.5" r="3.5" fill="none" stroke="#dc2626" stroke-width="1.2"/>
+                <circle cx="188" cy="4.5" r="1.2" fill="#dc2626"/>
+                <rect x="194" y="0" width="52" height="9" rx="1" fill="#dc2626"/>
+                <text x="196" y="7" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#ffffff" font-weight="700">AIRTAG*</text>
+
+                <!-- Header divider & Vertical split -->
+                <line x1="0" y1="11" x2="250" y2="11" stroke="#111111" stroke-width="1"/>
+                <line x1="99" y1="11" x2="99" y2="122" stroke="#111111" stroke-width="1"/>
+
+                <!-- Left world -->
+                <text x="4" y="23" font-family="JetBrains Mono, monospace" font-size="6.5" fill="#111111" font-weight="700">CYBER</text>
+                <!-- Sun & twinkling clouds -->
+                <circle cx="12" cy="34" r="3" fill="#111111"/>
+                <line x1="12" y1="29" x2="12" y2="39" stroke="#111111" stroke-width="0.9"/>
+                <line x1="7" y1="34" x2="17" y2="34" stroke="#111111" stroke-width="0.9"/>
+                <!-- Heart mood icon -->
+                <path d="M84 18 c0-2 3-2 3 0 c0-2 3-2 3 0 c0 2.5-3 4.5-3 4.5 s-3-2-3-4.5z" fill="#111111"/>
+                <!-- Mug + butterfly -->
+                <rect x="82" y="75" width="8" height="8" fill="#111111"/>
+                <path d="M90 77 h2 v4 h-2" fill="none" stroke="#111111" stroke-width="1"/>
+                <path d="M8 55 l2 -2 l2 2" fill="none" stroke="#111111" stroke-width="1"/>
+
+                <!-- Cute Cat Silhouette + Fixed Red Scarf -->
+                <path d="M35 45 L35 33 L41 38 Q45 36 49 38 L55 33 L55 45 Q57 50 54 55 L58 76 L33 76 L36 55 Q33 50 35 45 Z" fill="#111111"/>
+                <!-- Ears & eyes -->
+                <rect x="38" y="43" width="5" height="6" fill="#ffffff"/>
+                <rect x="47" y="43" width="5" height="6" fill="#ffffff"/>
+                <rect x="40" y="45" width="2" height="3" fill="#111111"/>
+                <rect x="49" y="45" width="2" height="3" fill="#111111"/>
+                <!-- Red Nose + Red Scarf -->
+                <rect x="44" y="50" width="2" height="2" fill="#dc2626"/>
+                <rect x="36" y="56" width="18" height="4" rx="1" fill="#dc2626"/>
+                <rect x="48" y="60" width="4" height="7" fill="#dc2626"/>
+                <!-- Tail -->
+                <path d="M58 72 Q68 68 69 57" fill="none" stroke="#111111" stroke-width="2.5" stroke-linecap="round"/>
+
+                <!-- Ground + Captions -->
+                <line x1="6" y1="85" x2="92" y2="85" stroke="#111111" stroke-width="1"/>
+                <text x="4" y="102" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">Cyber Purr~</text>
+                <text x="4" y="118" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700">RF:214 NFC:9</text>
+
+                <!-- Right panel -->
+                <text x="105" y="23" font-family="JetBrains Mono, monospace" font-size="6.8" fill="#111111" font-weight="700">MOCHI</text>
+                <text x="178" y="23" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">AGE:3d4h</text>
+                <line x1="103" y1="26" x2="247" y2="26" stroke="#111111" stroke-width="0.9"/>
+
+                <!-- Slim stat bars -->
+                <text x="105" y="38" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700">FOOD</text>
+                <rect x="135" y="32" width="82" height="6" fill="none" stroke="#111111" stroke-width="0.9"/>
+                <rect x="136" y="33" width="68" height="4" fill="#111111"/>
+                <text x="221" y="38" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700"> 84%</text>
+
+                <text x="105" y="46" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700">JOY</text>
+                <rect x="135" y="40" width="82" height="6" fill="none" stroke="#111111" stroke-width="0.9"/>
+                <rect x="136" y="41" width="74" height="4" fill="#111111"/>
+                <text x="221" y="46" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700"> 91%</text>
+
+                <text x="105" y="54" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700">ENGY</text>
+                <rect x="135" y="48" width="82" height="6" fill="none" stroke="#111111" stroke-width="0.9"/>
+                <rect x="136" y="49" width="70" height="4" fill="#111111"/>
+                <text x="221" y="54" font-family="JetBrains Mono, monospace" font-size="6.2" fill="#111111" font-weight="700"> 86%</text>
+
+                <line x1="103" y1="58" x2="247" y2="58" stroke="#111111" stroke-width="0.9"/>
+                <text x="105" y="70" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">DEV:14/30    STRS:0%</text>
+                <text x="105" y="86" font-family="JetBrains Mono, monospace" font-size="6.3" fill="#111111" font-weight="700">AP:7 SM:3 GG:2 OT:2</text>
+                <line x1="103" y1="91" x2="247" y2="91" stroke="#111111" stroke-width="0.9"/>
+                <text x="105" y="102" font-family="JetBrains Mono, monospace" font-size="6.4" fill="#111111" font-weight="700">TEMP:23C COZY</text>
+                <text x="105" y="118" font-family="JetBrains Mono, monospace" font-size="6.3" fill="#111111" font-weight="700">XP:612  RSSI:-54</text>
+
+                <!-- Callout Badges -->
+                <circle cx="48" cy="3" r="5" fill="#2563eb"/><text x="48" y="5.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">1</text>
+                <circle cx="215" cy="4.5" r="5" fill="#dc2626"/><text x="215" y="6.7" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">2</text>
+                <circle cx="14" cy="21" r="5" fill="#2563eb"/><text x="14" y="23.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">3</text>
+                <circle cx="45" cy="65" r="5" fill="#2563eb"/><text x="45" y="67.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">4</text>
+                <circle cx="85" cy="70" r="5" fill="#2563eb"/><text x="85" y="72.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">5</text>
+                <circle cx="45" cy="108" r="5" fill="#2563eb"/><text x="45" y="110.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">6</text>
+                <circle cx="172" cy="43" r="5" fill="#2563eb"/><text x="172" y="45.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">7</text>
+                <circle cx="132" cy="75" r="5" fill="#2563eb"/><text x="132" y="77.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">8</text>
+                <circle cx="195" cy="83" r="5" fill="#2563eb"/><text x="195" y="85.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">9</text>
+                <circle cx="180" cy="107" r="5" fill="#2563eb"/><text x="180" y="109.2" text-anchor="middle" font-size="5.5" font-weight="800" fill="#fff">10</text>
+              </g>
+            </svg>
+          </div>
+          <p style="font-size:0.78rem;color:var(--ink-muted);margin-top:8px;">
+            Annotated mockup of the 250x122 e-ink screen. Blue/red numbers correspond to the legend cards on the right.
+          </p>
+        </div>
+
+        <!-- Legend Cards -->
+        <div class="guide-legend">
+          <div class="legend-item">
+            <span class="legend-num">1</span><strong>Clock, Date & Link</strong><br />
+            Shows <code>HH:MM Ddd dd-mm-yyyy Batt%</code> plus <code>*BLE</code> when a phone/PC is connected.
+          </div>
+          <div class="legend-item">
+            <span class="legend-num red">2</span><strong>Red Tracker / MAC Slot</strong><br />
+            Normally shows tag ID (<code>S24_XXXX</code>). Turns solid RED with tracker type (<code>AIRTAG*</code>, <code>SMARTAG</code>, <code>FMD*</code>, <code>TILE*</code>, <code>FOLLOW!</code>) on separated or persistently following trackers.
+          </div>
+          <div class="legend-item">
+            <span class="legend-num">3</span><strong>Stage & Sky / Night World</strong><br />
+            Shows <code>KITTEN</code> → <code>CAT</code> → <code>CYBER</code>. Sky rotates sun rays, clouds, or moon + twinkling stars after sunset.
+          </div>
+          <div class="legend-item">
+            <span class="legend-num">4</span><strong>Animated Cat & Scarf</strong><br />
+            Winks, flicks whiskers, wags tail, wears a knit beanie in cold weather, sweats when hot. Scarf & nose stay fixed RED so BW updates stay partial.
+          </div>
+          <div class="legend-item">
+            <span class="legend-num">5</span><strong>Ambient Weather Props</strong><br />
+            Animated mug + butterfly when cozy, spinning fan + heat waves & iced drink &gt;30°C, crackling campfire + snowman &lt;15°C, candle at night.
+          </div>
+          <div class="legend-item">
+            <span class="legend-num">6</span><strong>Mood Caption & RF/NFC</strong><br />
+            Dynamic status (<code>Purring~</code>, <code>Sniffing RF!</code>, <code>Tag Follows!</code>) and lifetime RF meals + NFC card taps.
+          </div>
+          <div class="legend-item">
+            <span class="legend-num">7</span><strong>Name, Age & Slim Bars</strong><br />
+            Displays Food, Joy, and Energy percentages with compact bars and flashing low-stat alerts (<code>!FOD</code>, <code>!JOY</code>, <code>!ENG</code>).
+          </div>
+          <div class="legend-item">
+            <span class="legend-num">8</span><strong>Crowd & Stress Row</strong><br />
+            <code>DEV:x/30</code> counts unique nearby BLE MACs per scan window. Exceeding <code>30</code> raises Stress and flashes <code>CROWD!</code>.
+          </div>
+          <div class="legend-item">
+            <span class="legend-num">9</span><strong>Per-Brand Counters</strong><br />
+            <code>AP</code> (Apple), <code>SM</code> (Samsung), <code>GG</code> (Google), and <code>OT</code> (Other) unique devices detected in the latest scan window.
+          </div>
+          <div class="legend-item">
+            <span class="legend-num">10</span><strong>Temperature, XP & RSSI</strong><br />
+            Internal sensor temp + comfort zone (<code>CHILLY</code>/<code>COZY</code>/<code>WARM</code>), total XP, and strongest RSSI (switches to <code>TRK:N -dBm</code> during alerts).
+          </div>
+        </div>
+      </div>
+
+      <!-- Mechanics Explainer -->
+      <div class="mechanics-grid">
+        <div class="mech-card">
+          <h4>Strict Tracker Filtering & Persistence Alert</h4>
+          <p style="color:var(--ink-muted);">
+            Near-owner Apple Find My items, iPhones, MacBooks, AirPods, near-owner Google FMDN tags (<code>0x40</code>), and connected Samsung SmartTags are excluded from instant alerts. Instant alerts fire only when packets explicitly report separated/lost state (AirTag <code>0x12</code> item tracker with owner bit clear, SmartTag Lost/Overmature <code>2/3</code>, Google FMDN <code>0x41</code>, DULT separated). Regardless of owner status, any tracker seen consistently for <strong>&ge;10 min across &ge;8 windows</strong> triggers a <strong>Follows!</strong> stalking alert.
+          </p>
+        </div>
+        <div class="mech-card">
+          <h4>10s BW Partial Updates vs RED Hardware Limit</h4>
+          <p style="color:var(--ink-muted);">
+            On the SSD1680 BWR controller, BW partial LUT (<code>~15 Hz</code>, slow crisp drive) updates only changed black/white pixels every 10s without full-screen flicker. Red pigment is physically larger and shares a global ITO electrode, so clearing or shifting RED pixels without pink/brown bleed requires a full multi-second AC flash. Keeping the scarf RED fixed avoids full flashes during normal animations.
+          </p>
+        </div>
+        <div class="mech-card">
+          <h4>Blue New-Device LED & Photo Battery Saver</h4>
+          <p style="color:var(--ink-muted);">
+            When a brand-new unseen BLE device appears during Tamagotchi mode (while the e-ink display isn't busy), the RGB LED emits a brief <strong>25 ms blue flash</strong>. Switching to Photo or Slideshow mode automatically shuts off RF scanning, NFC polling, 30s simulation ticks, and LED heartbeats to preserve the CR2450 cells.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- In-app Confirm Modal (never window.confirm / window.alert) -->
+  <div id="confirmModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 id="confirmTitle" style="font-size:1.05rem;margin-bottom:6px;">Confirm Action</h3>
+      <p id="confirmBody" style="font-size:0.86rem;color:var(--ink-muted);margin-bottom:16px;"></p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" onclick="closeConfirmModal()">Cancel</button>
+        <button type="button" id="confirmOkBtn" class="btn-red">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const EPD_SVC_UUID  = '13187b10-eba9-a3ba-044e-83d3217d9a38';
+    const EPD_CHAR_UUID = '4b646063-6264-f3a7-8941-e65356ea82fe';
+    const RXTX_SVC_UUID = '00001f10-0000-1000-8000-00805f9b34fb';
+    const RXTX_CHAR_UUID = '00001f1f-0000-1000-8000-00805f9b34fb';
+
+    const EPD_W = 250;
+    const EPD_H = 122;
+    const EPD_STRIDE_H = 128;
+
+    let bleDevice = null;
+    let gattServer = null;
+    let epdChar = null;
+    let rxtxChar = null;
+    let isConnected = false;
+    let isBusy = false;
+
+    let sourceImage = null;
+    let sourceRotation = 0;
+    let sourceInverted = false;
+    let photoDurationSec = 0;
+    let slides = []; // { id, name, thumbUrl, bwBytes, redBytes, duration, slotSynced }
+    let confirmCallback = null;
+    let pendingEpdNotifyResolver = null;
+
+    const previewCanvas = document.getElementById('previewCanvas');
+    const previewCtx = previewCanvas.getContext('2d', { willReadFrequently: true });
+    const packCanvas = document.getElementById('epdPackCanvas');
+    const packCtx = packCanvas.getContext('2d', { willReadFrequently: true });
+
+    const STAGE_NAMES = ['Kitten', 'Cat', 'Cyber Cat'];
+    const MODE_NAMES = ['Tamagotchi', 'Tamagotchi', 'Photo Mode', 'Slideshow'];
+    const MOOD_NAMES = ['Happy', 'Sniffing RF', 'Sleeping', 'Stressed', 'Hungry', 'Chilly', 'Too Warm', 'Tracker Alert'];
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    function addLog(msg) {
+      const box = document.getElementById('logBox');
+      const now = new Date();
+      const ts = [now.getHours(), now.getMinutes(), now.getSeconds()]
+        .map(n => String(n).padStart(2, '0')).join(':');
+      const line = document.createElement('div');
+      line.textContent = `[${ts}] ${msg}`;
+      box.appendChild(line);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function clearLog() {
+      document.getElementById('logBox').innerHTML = '';
+    }
+
+    function setConnectionUi(connected, label) {
+      isConnected = connected;
+      const dot = document.getElementById('connDot');
+      const text = document.getElementById('connText');
+      const btn = document.getElementById('connectBtn');
+      dot.classList.remove('online', 'busy');
+      if (connected) {
+        dot.classList.add('online');
+        text.textContent = label || 'Connected';
+        btn.textContent = 'Disconnect';
+        btn.classList.remove('btn-blue');
+      } else {
+        text.textContent = label || 'Disconnected';
+        btn.textContent = 'Connect Tag';
+        btn.classList.add('btn-blue');
+      }
+    }
+
+    async function toggleConnect() {
+      if (!navigator.bluetooth) {
+        document.getElementById('bleSupportWarn').style.display = 'block';
+        showToast('Web Bluetooth not supported here');
+        return;
+      }
+      if (isConnected && bleDevice && bleDevice.gatt.connected) {
+        bleDevice.gatt.disconnect();
+        return;
+      }
+      try {
+        setConnectionUi(false, 'Scanning...');
+        bleDevice = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [EPD_SVC_UUID, RXTX_SVC_UUID, '0000221f-0000-1000-8000-00805f9b34fb']
+        });
+        bleDevice.addEventListener('gattserverdisconnected', onDisconnected);
+        await connectGatt();
+      } catch (err) {
+        setConnectionUi(false, 'Disconnected');
+        addLog('Connection aborted: ' + err.message);
+      }
+    }
+
+    async function connectGatt() {
+      addLog(`Connecting to ${bleDevice.name || 'Hanshow Stellar Tag'}...`);
+      gattServer = await bleDevice.gatt.connect();
+
+      const epdSvc = await gattServer.getPrimaryService(EPD_SVC_UUID);
+      epdChar = await epdSvc.getCharacteristic(EPD_CHAR_UUID);
+      await epdChar.startNotifications();
+      epdChar.addEventListener('characteristicvaluechanged', onEpdNotify);
+
+      const rxtxSvc = await gattServer.getPrimaryService(RXTX_SVC_UUID);
+      rxtxChar = await rxtxSvc.getCharacteristic(RXTX_CHAR_UUID);
+      try {
+        await rxtxChar.startNotifications();
+        rxtxChar.addEventListener('characteristicvaluechanged', onRxTxNotify);
+      } catch (e) {
+        addLog('RxTx notifications unavailable: ' + e.message);
+      }
+
+      setConnectionUi(true, bleDevice.name || 'Connected');
+      addLog('Connected. Syncing live Tamagotchi telemetry...');
+      showToast('Tag connected');
+      await queryTelemetry();
+    }
+
+    function onDisconnected() {
+      epdChar = null;
+      rxtxChar = null;
+      gattServer = null;
+      setConnectionUi(false, 'Disconnected');
+      addLog('Bluetooth disconnected.');
+    }
+
+    function onEpdNotify(event) {
+      const bytes = new Uint8Array(event.target.value.buffer);
+      if (pendingEpdNotifyResolver) {
+        const res = pendingEpdNotifyResolver;
+        pendingEpdNotifyResolver = null;
+        res(bytes);
+      }
+      if (bytes.length >= 2) {
+        const op = bytes[0];
+        if (op === 0x11) {
+          addLog(`Flash slot ${bytes[1]} save ${bytes[2] ? 'OK' : 'FAILED'}`);
+        } else if (op === 0x12) {
+          addLog(`Flash slot ${bytes[1]} display ${bytes[2] ? 'OK' : 'EMPTY'}`);
+        } else if (op === 0x13) {
+          addLog(`Slideshow ${bytes[1] ? 'started' : 'failed'} (${bytes[2] || 0} slides)`);
+        } else if (op === 0x14) {
+          addLog('Returned to main Tamagotchi screen.');
+        } else if (op === 0x05) {
+          addLog('Active Photo Mode timer updated.');
+        }
+      }
+    }
+
+    function signedByte(b) {
+      return b > 127 ? b - 256 : b;
+    }
+
+    function decodeTrackerTypes(mask) {
+      const list = [];
+      if (mask & 0x01) list.push('AirTag / Apple Find My');
+      if (mask & 0x02) list.push('Tile');
+      if (mask & 0x04) list.push('Samsung SmartTag');
+      if (mask & 0x08) list.push('Google FMDN');
+      if (mask & 0x10) list.push('DULT Tracker');
+      return list.length ? list.join(', ') : 'Unknown Tracker';
+    }
+
+    function onRxTxNotify(event) {
+      const d = new Uint8Array(event.target.value.buffer);
+      if (!d.length) return;
+
+      if (d[0] === 0xC6 && d.length >= 20) {
+        const mode = d[1];
+        const stage = d[2];
+        const mood = d[3];
+        const food = d[4];
+        const joy = d[5];
+        const energy = d[6];
+        const stress = d[7];
+        const tempC = signedByte(d[8]);
+        const battPct = d[9];
+        const devs = d[10];
+        const crowded = d[11];
+        const trkCount = d[12];
+        const trkMask = d[13];
+        const trkRssi = signedByte(d[14]);
+        const ageMin = (d[15] << 8) | d[16];
+        const xp = (d[17] << 8) | d[18];
+        const slideIdx = d[19];
+
+        document.getElementById('telMode').textContent =
+          (mode === 3) ? `Slideshow (#${slideIdx + 1})` : (MODE_NAMES[mode] || 'Tamagotchi');
+        document.getElementById('telMood').textContent = MOOD_NAMES[mood] || `Mood ${mood}`;
+        document.getElementById('telTempXp').textContent = `${tempC}°C · ${xp} XP`;
+        document.getElementById('telBatt').dataset.pct = battPct;
+        updateBattDisplay();
+
+        const petBox = document.getElementById('telPet');
+        petBox.dataset.stage = STAGE_NAMES[stage] || 'Kitten';
+        petBox.textContent = `${petBox.dataset.name || 'MOCHI'} (${petBox.dataset.stage})`;
+
+        document.getElementById('barFood').style.width = `${food}%`;
+        document.getElementById('valFood').textContent = `${food}%`;
+        document.getElementById('barJoy').style.width = `${joy}%`;
+        document.getElementById('valJoy').textContent = `${joy}%`;
+        document.getElementById('barEnergy').style.width = `${energy}%`;
+        document.getElementById('valEnergy').textContent = `${energy}%`;
+        document.getElementById('barStress').style.width = `${stress}%`;
+        document.getElementById('valStress').textContent = `${stress}%`;
+
+        document.getElementById('telCrowd').dataset.devs = devs;
+        document.getElementById('telCrowd').dataset.crowded = crowded;
+        updateCrowdLine();
+
+        const ageText = ageMin < 60 ? `${ageMin}m`
+          : ageMin < 1440 ? `${Math.floor(ageMin / 60)}h${ageMin % 60}m`
+          : `${Math.floor(ageMin / 1440)}d${Math.floor((ageMin % 1440) / 60)}h`;
+        const actEl = document.getElementById('telActivity');
+        actEl.dataset.age = ageText;
+        updateActivityLine();
+
+        const banner = document.getElementById('trackerAlertBanner');
+        if (trkCount > 0) {
+          banner.classList.add('active');
+          const stalking = Number(banner.dataset.stalking || 0);
+          document.getElementById('trackerAlertTitle').textContent =
+            stalking > 0 ? 'PERSISTENT FOLLOWING TRACKER ALERT' : 'SEPARATED TRACKER DETECTED NEARBY';
+          document.getElementById('trackerAlertDetail').textContent =
+            `${decodeTrackerTypes(trkMask)} — ${stalking > 0 ? 'seen persistently following >=10m / >=8 windows' : 'advertising separated-from-owner status'}`;
+          document.getElementById('trackerAlertMeta').textContent = `${trkCount} tag(s) · ${trkRssi} dBm`;
+        } else {
+          banner.classList.remove('active');
+        }
+      } else if (d[0] === 0xC9 && d.length >= 20) {
+        const ap = d[1], sm = d[2], gg = d[3], ot = d[4];
+        const crowdLim = d[5];
+        const refMin = d[6];
+        const ledMode = d[7];
+        const stalking = d[8];
+        const persistMon = d[9];
+        const peakRssi = signedByte(d[10]);
+        const meals = (d[11] << 8) | d[12];
+        const nfc = (d[13] << 8) | d[14];
+        const totalAlerts = (d[15] << 8) | d[16];
+        const battMv = (d[17] << 8) | d[18];
+
+        document.getElementById('brandApple').textContent = ap;
+        document.getElementById('brandSamsung').textContent = sm;
+        document.getElementById('brandGoogle').textContent = gg;
+        document.getElementById('brandOther').textContent = ot;
+
+        document.getElementById('crowdLimitInput').value = crowdLim;
+        document.getElementById('fullRefreshInput').value = refMin;
+        document.getElementById('ledModeSelect').value = String(ledMode);
+
+        document.getElementById('telCrowd').dataset.limit = crowdLim;
+        document.getElementById('telCrowd').dataset.peak = peakRssi;
+        updateCrowdLine();
+
+        document.getElementById('telBatt').dataset.mv = battMv;
+        updateBattDisplay();
+
+        const actEl = document.getElementById('telActivity');
+        actEl.dataset.meals = meals;
+        actEl.dataset.nfc = nfc;
+        updateActivityLine();
+
+        document.getElementById('trackerAlertBanner').dataset.stalking = stalking;
+        document.getElementById('telTrackerFoot').textContent =
+          `Following alerts: ${stalking} · Monitored nearby trackers: ${persistMon} · Lifetime alerts: ${totalAlerts}`;
+      } else if (d[0] === 0xCA && d.length >= 2) {
+        let name = '';
+        for (let i = 1; i < d.length; i++) {
+          if (d[i] >= 32 && d[i] <= 126) name += String.fromCharCode(d[i]);
+        }
+        if (name) {
+          document.getElementById('petNameInput').value = name;
+          const petBox = document.getElementById('telPet');
+          petBox.dataset.name = name;
+          petBox.textContent = `${name} (${petBox.dataset.stage || 'Kitten'})`;
+        }
+      }
+    }
+
+    function updateBattDisplay() {
+      const el = document.getElementById('telBatt');
+      const pct = el.dataset.pct;
+      const mv = el.dataset.mv;
+      el.textContent = pct !== undefined ? `${pct}%${mv ? ` (${mv}mV)` : ''}` : '--';
+    }
+
+    function updateCrowdLine() {
+      const el = document.getElementById('telCrowd');
+      const devs = el.dataset.devs ?? '--';
+      const lim = el.dataset.limit ?? '30';
+      const peak = el.dataset.peak ?? '--';
+      const crowded = Number(el.dataset.crowded || 0);
+      el.textContent = `DEV: ${devs} / ${lim}${crowded ? ' [CROWD!]' : ''} · Peak: ${peak} dBm`;
+    }
+
+    function updateActivityLine() {
+      const el = document.getElementById('telActivity');
+      const age = el.dataset.age || '--';
+      const meals = el.dataset.meals ?? '--';
+      const nfc = el.dataset.nfc ?? '--';
+      el.textContent = `${age} / ${meals} / ${nfc}`;
+    }
+
+    async function sendRxTxBytes(bytes) {
+      if (!rxtxChar) {
+        showToast('Connect your tag first');
+        addLog('Cannot send RxTx command: tag not connected.');
+        return false;
+      }
+      await rxtxChar.writeValueWithResponse(new Uint8Array(bytes));
+      return true;
+    }
+
+    async function sendRxTxHex(hex) {
+      try {
+        const ok = await sendRxTxBytes(hexToBytes(hex));
+        if (ok) addLog(`RxTx -> 0x${hex.toUpperCase()}`);
+      } catch (e) {
+        addLog('RxTx write failed: ' + e.message);
+      }
+    }
+
+    async function sendEpdBytes(bytes) {
+      if (!epdChar) {
+        showToast('Connect your tag first');
+        addLog('Cannot send EPD command: tag not connected.');
+        return false;
+      }
+      await epdChar.writeValueWithResponse(new Uint8Array(bytes));
+      return true;
+    }
+
+    async function queryTelemetry() {
+      await sendRxTxHex('c6');
+    }
+
+    async function forceScreenRefresh() {
+      await sendRxTxHex('e2');
+      showToast('Full EPD refresh queued');
+    }
+
+    async function returnToTamagotchi() {
+      if (!epdChar && !rxtxChar) {
+        showToast('Connect your tag first');
+        return;
+      }
+      try {
+        if (epdChar) {
+          await sendEpdBytes([0x14]);
+        } else {
+          await sendRxTxHex('e100');
+        }
+        await queryTelemetry();
+        showToast('Returning to Tamagotchi screen');
+      } catch (e) {
+        addLog('Failed to return to Tamagotchi: ' + e.message);
+      }
+    }
+
+    function getSyncTimeData() {
+      const offsetHours = parseInt(document.getElementById('hourOffsetInput').value || '0', 10) || 0;
+      const nowMs = Date.now() + offsetHours * 3600 * 1000;
+      const date = new Date(nowMs);
+      const unixLocal = Math.round(nowMs / 1000) - date.getTimezoneOffset() * 60;
+      return {
+        unixLocal,
+        year: date.getFullYear(),
+        month: date.getMonth() + 1,
+        day: date.getDate(),
+        week: date.getDay(), // 0=Sun .. 6=Sat matches epd.c dow_names[7]
+        hours: date.getHours(),
+        mins: date.getMinutes()
+      };
+    }
+
+    async function syncTimeAndDate() {
+      const t = getSyncTimeData();
+      const hex = 'dd' +
+        intToHex(t.unixLocal >>> 0, 4) +
+        intToHex(t.year, 2) +
+        intToHex(t.month, 1) +
+        intToHex(t.day, 1) +
+        intToHex(t.week, 1);
+      try {
+        if (await sendRxTxBytes(hexToBytes(hex))) {
+          await sendRxTxHex('e2');
+          const dow = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][t.week];
+          const label = `${String(t.hours).padStart(2,'0')}:${String(t.mins).padStart(2,'0')} ${dow} ${String(t.day).padStart(2,'0')}-${String(t.month).padStart(2,'0')}-${t.year}`;
+          addLog(`Synced RTC: ${label}`);
+          showToast(`Synced ${label}`);
+        }
+      } catch (e) {
+        addLog('Time sync error: ' + e.message);
+      }
+    }
+
+    async function savePetName() {
+      const raw = document.getElementById('petNameInput').value.trim().slice(0, 10);
+      if (!raw) return showToast('Enter a name first');
+      const bytes = [0xC2, raw.length];
+      for (let i = 0; i < raw.length; i++) bytes.push(raw.charCodeAt(i) & 0x7F);
+      await sendRxTxBytes(bytes);
+      showToast(`Name set to ${raw}`);
+    }
+
+    async function saveLedMode() {
+      const val = parseInt(document.getElementById('ledModeSelect').value, 10) & 0xFF;
+      await sendRxTxBytes([0xC3, val]);
+      showToast('LED mode updated');
+    }
+
+    async function saveCrowdLimit() {
+      let val = parseInt(document.getElementById('crowdLimitInput').value, 10);
+      if (isNaN(val) || val < 3) val = 3;
+      if (val > 255) val = 255;
+      document.getElementById('crowdLimitInput').value = val;
+      await sendRxTxBytes([0xC4, val]);
+      showToast(`Crowd limit set to ${val}`);
+    }
+
+    async function saveRefreshInterval() {
+      let val = parseInt(document.getElementById('fullRefreshInput').value, 10);
+      if (isNaN(val) || val < 5) val = 5;
+      if (val > 120) val = 120;
+      document.getElementById('fullRefreshInput').value = val;
+      await sendRxTxBytes([0xC5, val]);
+      showToast(`Full refresh set to every ${val} min`);
+    }
+
+    // =========================================================================
+    // Image Studio, Adjustments, 250x122 -> 250x128 Packing
+    // =========================================================================
+    function handleImageUpload(file) {
+      if (!file) return;
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        sourceImage = img;
+        sourceRotation = 0;
+        reprocessSourceImage();
+      };
+      img.src = url;
+    }
+
+    function onAdjustmentChange() {
+      document.getElementById('brightnessVal').textContent = document.getElementById('brightnessRange').value;
+      document.getElementById('contrastVal').textContent = document.getElementById('contrastRange').value;
+      document.getElementById('thresholdVal').textContent = document.getElementById('thresholdRange').value;
+      if (sourceImage) reprocessSourceImage();
+    }
+
+    function toggleInvert() {
+      sourceInverted = !sourceInverted;
+      if (sourceImage) {
+        reprocessSourceImage();
+      } else {
+        const img = previewCtx.getImageData(0, 0, EPD_W, EPD_H);
+        for (let i = 0; i < img.data.length; i += 4) {
+          img.data[i] = 255 - img.data[i];
+          img.data[i + 1] = 255 - img.data[i + 1];
+          img.data[i + 2] = 255 - img.data[i + 2];
+        }
+        previewCtx.putImageData(img, 0, 0);
+        updatePixelStats();
+      }
+    }
+
+    function rotateSource90() {
+      sourceRotation = (sourceRotation + 90) % 360;
+      if (sourceImage) reprocessSourceImage();
+    }
+
+    function reprocessSourceImage() {
+      if (!sourceImage) return;
+      const fitMode = document.getElementById('fitMode').value;
+      const bg = (fitMode === 'contain-black') ? '#000000' : '#ffffff';
+      previewCtx.fillStyle = bg;
+      previewCtx.fillRect(0, 0, EPD_W, EPD_H);
+
+      const rot90 = (sourceRotation === 90 || sourceRotation === 270);
+      const srcW = rot90 ? sourceImage.height : sourceImage.width;
+      const srcH = rot90 ? sourceImage.width : sourceImage.height;
+
+      let drawW = EPD_W, drawH = EPD_H;
+      if (fitMode === 'cover') {
+        const scale = Math.max(EPD_W / srcW, EPD_H / srcH);
+        drawW = srcW * scale;
+        drawH = srcH * scale;
+      } else if (fitMode.startsWith('contain')) {
+        const scale = Math.min(EPD_W / srcW, EPD_H / srcH);
+        drawW = srcW * scale;
+        drawH = srcH * scale;
+      }
+
+      previewCtx.save();
+      previewCtx.translate(EPD_W / 2, EPD_H / 2);
+      previewCtx.rotate((sourceRotation * Math.PI) / 180);
+      if (rot90) {
+        previewCtx.drawImage(sourceImage, -drawH / 2, -drawW / 2, drawH, drawW);
+      } else {
+        previewCtx.drawImage(sourceImage, -drawW / 2, -drawH / 2, drawW, drawH);
+      }
+      previewCtx.restore();
+
+      // Apply brightness, contrast, invert cleanly before dithering
+      const bright = parseInt(document.getElementById('brightnessRange').value, 10) || 0;
+      const contrast = parseInt(document.getElementById('contrastRange').value, 10) || 0;
+      const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+      const img = previewCtx.getImageData(0, 0, EPD_W, EPD_H);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        for (let c = 0; c < 3; c++) {
+          let v = factor * (d[i + c] + bright - 128) + 128;
+          if (sourceInverted) v = 255 - v;
+          d[i + c] = Math.max(0, Math.min(255, Math.round(v)));
+        }
+        d[i + 3] = 255;
+      }
+      previewCtx.putImageData(img, 0, 0);
+
+      const mode = document.getElementById('ditherMode').value;
+      const thr = parseInt(document.getElementById('thresholdRange').value, 10) || 128;
+      if (mode.startsWith('bwr')) {
+        ditheringCanvasByPalette(previewCanvas, bwrPalette, mode);
+      } else {
+        dithering(previewCtx, EPD_W, EPD_H, thr, mode);
+      }
+      updatePixelStats();
+    }
+
+    function clearPreviewCanvas(color) {
+      sourceImage = null;
+      previewCtx.fillStyle = color;
+      previewCtx.fillRect(0, 0, EPD_W, EPD_H);
+      updatePixelStats();
+    }
+
+    function drawSampleCatCard() {
+      sourceImage = null;
+      previewCtx.fillStyle = '#ffffff';
+      previewCtx.fillRect(0, 0, EPD_W, EPD_H);
+      previewCtx.strokeStyle = '#000000';
+      previewCtx.lineWidth = 2;
+      previewCtx.strokeRect(4, 4, EPD_W - 8, EPD_H - 8);
+      previewCtx.fillStyle = '#ff0000';
+      previewCtx.fillRect(12, 12, EPD_W - 24, 24);
+      previewCtx.fillStyle = '#ffffff';
+      previewCtx.font = 'bold 14px monospace';
+      previewCtx.fillText('HANSHOW STELLAR 250x122', 24, 29);
+      previewCtx.fillStyle = '#000000';
+      previewCtx.font = 'bold 18px sans-serif';
+      previewCtx.fillText('Ready for Photo & Slideshow', 16, 66);
+      previewCtx.font = '12px monospace';
+      previewCtx.fillText('RF Radar Active · 3-Color E-Ink', 16, 94);
+      updatePixelStats();
+    }
+
+    function updatePixelStats() {
+      const d = previewCtx.getImageData(0, 0, EPD_W, EPD_H).data;
+      const total = EPD_W * EPD_H;
+      let w = 0, r = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] > 127 && d[i + 1] < 100 && d[i + 2] < 100) r++;
+        else if (d[i] > 127 && d[i + 1] > 127 && d[i + 2] > 127) w++;
+        else b++;
+      }
+      document.getElementById('pixelStats').textContent =
+        `W ${Math.round(w * 100 / total)}% · B ${Math.round(b * 100 / total)}% · R ${Math.round(r * 100 / total)}%`;
+    }
+
+    function packCurrentCanvasToEpdPlanes() {
+      packCtx.fillStyle = '#ffffff';
+      packCtx.fillRect(0, 0, EPD_W, EPD_STRIDE_H);
+      packCtx.drawImage(previewCanvas, 0, 0);
+      const bwBytes = new Uint8Array(canvas2bytes(packCanvas, 'bw'));
+      const redBytes = new Uint8Array(canvas2bytes(packCanvas, 'bwr'));
+      return { bwBytes, redBytes, thumbUrl: previewCanvas.toDataURL('image/png') };
+    }
+
+    function u32be(val) {
+      const v = Math.max(0, Number(val) >>> 0);
+      return [(v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff];
+    }
+
+    function u16be(val) {
+      const v = Math.max(0, Number(val) & 0xffff);
+      return [(v >>> 8) & 0xff, v & 0xff];
+    }
+
+    function setPhotoDurationPreset(sec, btnEl) {
+      photoDurationSec = sec;
+      document.getElementById('photoCustomSec').value = sec;
+      document.querySelectorAll('#photoTimerPresets .chip-btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+    }
+
+    function onCustomPhotoSecInput() {
+      const sec = Math.max(0, parseInt(document.getElementById('photoCustomSec').value || '0', 10) || 0);
+      photoDurationSec = sec;
+      document.querySelectorAll('#photoTimerPresets .chip-btn').forEach(b => b.classList.remove('active'));
+    }
+
+    function setProgress(active, pct, label) {
+      const wrap = document.getElementById('uploadProgressWrap');
+      wrap.classList.toggle('active', !!active);
+      document.getElementById('uploadProgressFill').style.width = `${pct}%`;
+      document.getElementById('uploadProgressPct').textContent = `${pct}%`;
+      document.getElementById('uploadProgressText').textContent = label || '';
+    }
+
+    async function sendPlaneChunks(bwBytes, redBytes, progressPrefix) {
+      await sendEpdBytes([0x00, 0xFF, 0x00]); // Init BW=white, RED=clear
+      const chunkSize = 240;
+      const totalChunks = Math.ceil(bwBytes.length / chunkSize) * 2;
+      let done = 0;
+
+      for (const [planeCode, arr, planeName] of [[0xFF, bwBytes, 'BW'], [0x00, redBytes, 'RED']]) {
+        for (let off = 0; off < arr.length; off += chunkSize) {
+          const slice = arr.slice(off, off + chunkSize);
+          const pkt = new Uint8Array(4 + slice.length);
+          pkt[0] = 0x03;
+          pkt[1] = planeCode;
+          pkt[2] = (off >>> 8) & 0xFF;
+          pkt[3] = off & 0xFF;
+          pkt.set(slice, 4);
+          await sendEpdBytes(pkt);
+          done++;
+          setProgress(true, Math.round((done / totalChunks) * 95), `${progressPrefix} (${planeName} ${off + slice.length}/${arr.length}B)`);
+        }
+      }
+    }
+
+    async function uploadAndShowPhoto(fullRefresh = true) {
+      if (!epdChar) return showToast('Connect your tag first');
+      if (isBusy) return showToast('Transfer already running');
+      isBusy = true;
+      try {
+        const { bwBytes, redBytes } = packCurrentCanvasToEpdPlanes();
+        setProgress(true, 2, 'Starting Photo upload...');
+        await sendPlaneChunks(bwBytes, redBytes, 'Uploading frame');
+        const dur = Math.max(0, parseInt(document.getElementById('photoCustomSec').value || '0', 10) || 0);
+        setProgress(true, 98, 'Refreshing E-Ink display...');
+        await sendEpdBytes([0x01, fullRefresh ? 0x01 : 0x00, ...u32be(dur)]);
+        setProgress(true, 100, dur > 0 ? `Displayed (${dur}s timer)` : 'Displayed (Permanent)');
+        addLog(`Photo uploaded (${bwBytes.length}B x 2). Photo Mode duration: ${dur ? dur + 's' : 'Permanent'}.`);
+        showToast('Photo displayed on E-Ink');
+        await queryTelemetry();
+      } catch (e) {
+        addLog('Photo upload failed: ' + e.message);
+        showToast('Upload failed');
+      } finally {
+        isBusy = false;
+        setTimeout(() => setProgress(false, 0, ''), 1800);
+      }
+    }
+
+    async function updateActivePhotoTimer() {
+      const dur = Math.max(0, parseInt(document.getElementById('photoCustomSec').value || '0', 10) || 0);
+      if (await sendEpdBytes([0x05, ...u32be(dur)])) {
+        showToast(dur > 0 ? `Photo timer set to ${dur}s` : 'Photo timer set to Permanent');
+      }
+    }
+
+    // =========================================================================
+    // Slideshow & Flash Slot Management
+    // =========================================================================
+    function addCanvasToSlideshow() {
+      if (slides.length >= 12) return showToast('Maximum 12 slides allowed');
+      const { bwBytes, redBytes, thumbUrl } = packCurrentCanvasToEpdPlanes();
+      const defDur = Math.max(5, parseInt(document.getElementById('defaultSlideDur').value || '20', 10) || 20);
+      slides.push({
+        id: Date.now() + Math.random(),
+        name: `Slide ${slides.length + 1}`,
+        thumbUrl,
+        bwBytes: Array.from(bwBytes),
+        redBytes: Array.from(redBytes),
+        duration: defDur,
+        slotSynced: false
+      });
+      renderSlides();
+      showToast(`Added Slide ${slides.length} to queue`);
+    }
+
+    async function handleMultiSlideFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      const room = 12 - slides.length;
+      if (room <= 0) return showToast('Slideshow already has 12 slides');
+      const defDur = Math.max(5, parseInt(document.getElementById('defaultSlideDur').value || '20', 10) || 20);
+      const count = Math.min(room, fileList.length);
+      for (let i = 0; i < count; i++) {
+        await new Promise((resolve) => {
+          const file = fileList[i];
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            URL.revokeObjectURL(url);
+            sourceImage = img;
+            sourceRotation = 0;
+            reprocessSourceImage();
+            const { bwBytes, redBytes, thumbUrl } = packCurrentCanvasToEpdPlanes();
+            slides.push({
+              id: Date.now() + Math.random(),
+              name: file.name.slice(0, 18),
+              thumbUrl,
+              bwBytes: Array.from(bwBytes),
+              redBytes: Array.from(redBytes),
+              duration: defDur,
+              slotSynced: false
+            });
+            resolve();
+          };
+          img.src = url;
+        });
+      }
+      renderSlides();
+      showToast(`Added ${count} slide(s)`);
+    }
+
+    function moveSlide(idx, dir) {
+      const target = idx + dir;
+      if (target < 0 || target >= slides.length) return;
+      const tmp = slides[idx];
+      slides[idx] = slides[target];
+      slides[target] = tmp;
+      slides[idx].slotSynced = false;
+      slides[target].slotSynced = false;
+      renderSlides();
+    }
+
+    function removeSlide(idx) {
+      slides.splice(idx, 1);
+      slides.forEach(s => { s.slotSynced = false; });
+      renderSlides();
+    }
+
+    function updateSlideDur(idx, val) {
+      let d = parseInt(val || '20', 10);
+      if (isNaN(d) || d < 5) d = 5;
+      if (d > 86400) d = 86400;
+      slides[idx].duration = d;
+    }
+
+    function renderSlides() {
+      const wrap = document.getElementById('slideQueueContainer');
+      wrap.innerHTML = '';
+      if (!slides.length) {
+        wrap.innerHTML = `<div style="grid-column:1/-1;padding:18px;text-align:center;color:var(--ink-muted);font-size:0.85rem;border:1px dashed var(--border-strong);border-radius:8px;">
+          No slides in queue yet. Add the current canvas or import up to 12 images to build a slideshow.
+        </div>`;
+        return;
+      }
+      slides.forEach((s, idx) => {
+        const card = document.createElement('div');
+        card.className = 'slide-card';
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;font-family:var(--font-mono);font-weight:700;">
+            <span>SLOT ${idx} · ${s.name}</span>
+            <span style="color:${s.slotSynced ? 'var(--accent-green)' : 'var(--accent-amber)'};">${s.slotSynced ? 'IN FLASH' : 'PENDING'}</span>
+          </div>
+          <img class="slide-thumb" src="${s.thumbUrl}" alt="Slide ${idx}" />
+          <div style="display:flex;align-items:center;gap:6px;">
+            <label style="font-size:0.76rem;color:var(--ink-muted);">Duration (s):</label>
+            <input type="number" min="5" max="86400" value="${s.duration}" style="min-height:34px;font-family:var(--font-mono);" onchange="updateSlideDur(${idx}, this.value)" />
+          </div>
+          <div style="display:flex;gap:5px;justify-content:space-between;">
+            <button type="button" class="btn-sm" onclick="moveSlide(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
+            <button type="button" class="btn-sm" onclick="moveSlide(${idx}, 1)" ${idx === slides.length - 1 ? 'disabled' : ''}>↓</button>
+            <button type="button" class="btn-sm btn-soft-red" onclick="removeSlide(${idx})">Remove</button>
+          </div>
+        `;
+        wrap.appendChild(card);
+      });
+    }
+
+    function onSlideshowTotalModeChange() {
+      const v = document.getElementById('slideshowTotalMode').value;
+      document.getElementById('slideshowCustomTotalWrap').style.display = (v === 'custom') ? 'block' : 'none';
+    }
+
+    function getSlideshowTotalSec() {
+      const mode = document.getElementById('slideshowTotalMode').value;
+      if (mode === 'custom') {
+        return Math.max(5, parseInt(document.getElementById('slideshowCustomTotalSec').value || '600', 10) || 600);
+      }
+      return parseInt(mode, 10) || 0;
+    }
+
+    function waitEpdNotify(timeoutMs = 5000) {
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          pendingEpdNotifyResolver = null;
+          resolve(null);
+        }, timeoutMs);
+        pendingEpdNotifyResolver = (bytes) => {
+          clearTimeout(timer);
+          resolve(bytes);
+        };
+      });
+    }
+
+    function updateSlotStrip(activeSlotMask) {
+      const strip = document.getElementById('slotStrip');
+      strip.innerHTML = '';
+      let savedSlots = [];
+      try { savedSlots = JSON.parse(localStorage.getItem('stellar_saved_slots') || '[]'); } catch (_) {}
+      if (activeSlotMask) {
+        savedSlots = activeSlotMask;
+        localStorage.setItem('stellar_saved_slots', JSON.stringify(savedSlots));
+      }
+      for (let i = 0; i < 12; i++) {
+        const chip = document.createElement('div');
+        const isSaved = savedSlots.includes(i);
+        chip.className = 'slot-chip' + (isSaved ? ' saved' : '');
+        chip.innerHTML = `<div>Slot ${i}</div><div style="font-size:0.66rem;color:var(--ink-muted);">${isSaved ? 'Saved' : 'Empty'}</div>`;
+        strip.appendChild(chip);
+      }
+    }
+
+    function markSlotSavedLocal(slot, saved) {
+      let arr = [];
+      try { arr = JSON.parse(localStorage.getItem('stellar_saved_slots') || '[]'); } catch (_) {}
+      if (saved && !arr.includes(slot)) arr.push(slot);
+      if (!saved) arr = arr.filter(x => x !== slot);
+      updateSlotStrip(arr);
+    }
+
+    async function uploadAndStartSlideshow() {
+      if (!epdChar) return showToast('Connect your tag first');
+      if (!slides.length) return showToast('Add at least 1 slide first');
+      if (isBusy) return showToast('Transfer already running');
+      isBusy = true;
+      try {
+        for (let i = 0; i < slides.length; i++) {
+          const s = slides[i];
+          if (!s.slotSynced) {
+            await sendPlaneChunks(new Uint8Array(s.bwBytes), new Uint8Array(s.redBytes), `Saving Slot ${i} (${i + 1}/${slides.length})`);
+            const waitAck = waitEpdNotify(6000);
+            await sendEpdBytes([0x11, i]);
+            await waitAck;
+            s.slotSynced = true;
+            markSlotSavedLocal(i, true);
+            renderSlides();
+          }
+        }
+        const totalSec = getSlideshowTotalSec();
+        const cmd = [0x13, slides.length, ...u32be(totalSec)];
+        for (let i = 0; i < slides.length; i++) {
+          cmd.push(...u16be(Math.max(5, slides[i].duration)));
+        }
+        await sendEpdBytes(cmd);
+        addLog(`Slideshow started: ${slides.length} slides, total time: ${totalSec ? totalSec + 's' : 'Loop forever'}.`);
+        showToast('Slideshow running on tag');
+        await queryTelemetry();
+      } catch (e) {
+        addLog('Slideshow error: ' + e.message);
+        showToast('Slideshow upload failed');
+      } finally {
+        isBusy = false;
+        setTimeout(() => setProgress(false, 0, ''), 1500);
+      }
+    }
+
+    async function saveCanvasToDirectSlot() {
+      if (!epdChar) return showToast('Connect your tag first');
+      if (isBusy) return showToast('Transfer busy');
+      const slot = parseInt(document.getElementById('directSlotIdx').value, 10);
+      isBusy = true;
+      try {
+        const { bwBytes, redBytes } = packCurrentCanvasToEpdPlanes();
+        await sendPlaneChunks(bwBytes, redBytes, `Writing Slot ${slot}`);
+        const waitAck = waitEpdNotify(6000);
+        await sendEpdBytes([0x11, slot]);
+        await waitAck;
+        markSlotSavedLocal(slot, true);
+        showToast(`Saved current image to Slot ${slot}`);
+      } catch (e) {
+        addLog('Save slot failed: ' + e.message);
+      } finally {
+        isBusy = false;
+        setTimeout(() => setProgress(false, 0, ''), 1500);
+      }
+    }
+
+    async function displayDirectSlot() {
+      if (!epdChar) return showToast('Connect your tag first');
+      const slot = parseInt(document.getElementById('directSlotIdx').value, 10);
+      const dur = Math.max(0, parseInt(document.getElementById('photoCustomSec').value || '0', 10) || 0);
+      await sendEpdBytes([0x12, slot, ...u32be(dur)]);
+      showToast(`Loading Flash Slot ${slot}`);
+      await queryTelemetry();
+    }
+
+    async function eraseDirectSlot() {
+      if (!epdChar) return showToast('Connect your tag first');
+      const slot = parseInt(document.getElementById('directSlotIdx').value, 10);
+      confirmAction(`Erase Flash Slot ${slot}?`, 'This permanently erases the stored BWR image in flash slot ' + slot + '.', async () => {
+        await sendEpdBytes([0x10, slot]);
+        markSlotSavedLocal(slot, false);
+        showToast(`Erased Slot ${slot}`);
+      });
+    }
+
+    // =========================================================================
+    // Drawing & Modal Helpers
+    // =========================================================================
+    function confirmAction(title, body, cb) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmBody').textContent = body;
+      confirmCallback = cb;
+      document.getElementById('confirmModal').classList.add('show');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.remove('show');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirmOkBtn').addEventListener('click', async () => {
+      const fn = confirmCallback;
+      closeConfirmModal();
+      if (fn) await fn();
+    });
+
+    function initStudio() {
+      if (!navigator.bluetooth) {
+        document.getElementById('bleSupportWarn').style.display = 'block';
+      }
+
+      drawSampleCatCard();
+      renderSlides();
+      updateSlotStrip();
+
+      // Drag and drop image support
+      const dz = document.getElementById('dropzone');
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+      dz.addEventListener('drop', e => {
+        e.preventDefault();
+        dz.classList.remove('dragover');
+        if (e.dataTransfer.files.length) handleImageUpload(e.dataTransfer.files[0]);
+      });
+
+      // Touch + mouse sketch support on previewCanvas
+      let drawing = false;
+      function canvasPos(evt) {
+        const rect = previewCanvas.getBoundingClientRect();
+        const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+        const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+        return {
+          x: ((clientX - rect.left) / rect.width) * EPD_W,
+          y: ((clientY - rect.top) / rect.height) * EPD_H
+        };
+      }
+      function startDraw(evt) {
+        const col = document.getElementById('brushColor').value;
+        if (col === 'off') return;
+        drawing = true;
+        const p = canvasPos(evt);
+        previewCtx.beginPath();
+        previewCtx.moveTo(p.x, p.y);
+      }
+      function moveDraw(evt) {
+        if (!drawing) return;
+        const col = document.getElementById('brushColor').value;
+        const p = canvasPos(evt);
+        previewCtx.strokeStyle = col;
+        previewCtx.lineWidth = parseInt(document.getElementById('brushSize').value, 10);
+        previewCtx.lineCap = 'round';
+        previewCtx.lineTo(p.x, p.y);
+        previewCtx.stroke();
+      }
+      function endDraw() {
+        if (drawing) {
+          drawing = false;
+          updatePixelStats();
+        }
+      }
+      previewCanvas.addEventListener('mousedown', startDraw);
+      previewCanvas.addEventListener('mousemove', moveDraw);
+      window.addEventListener('mouseup', endDraw);
+      previewCanvas.addEventListener('touchstart', e => { startDraw(e); if (drawing) e.preventDefault(); }, { passive: false });
+      previewCanvas.addEventListener('touchmove', e => { moveDraw(e); if (drawing) e.preventDefault(); }, { passive: false });
+      window.addEventListener('touchend', endDraw);
+
+      setInterval(() => {
+        const t = getSyncTimeData();
+        const dow = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][t.week];
+        document.getElementById('previewTimeLabel').textContent =
+          `${String(t.hours).padStart(2,'0')}:${String(t.mins).padStart(2,'0')} ${dow} ${String(t.day).padStart(2,'0')}-${String(t.month).padStart(2,'0')}-${t.year}`;
+      }, 1000);
+    }
+
+    initStudio();
+  </script>
 </body>
-
 </html>

@@ -70,41 +70,65 @@ _attribute_ram_code_ void main_loop(void)
         pet_tick_1s(now_sec, epd_busy);
     }
 
-    nfc_poll_irq(now_sec);
-    rf_scanner_tick(now_sec, ble_get_connected() ? 1 : 0, (transfer_busy || epd_busy) ? 1 : 0);
+    uint8_t tamagotchi_active = (pet_runtime.display_mode == DISPLAY_MODE_TAMAGOTCHI) ? 1 : 0;
 
-    if (rf_scanner_consume_new_device())
+    if (tamagotchi_active)
     {
-        if (pet_state.led_mode > 0)
+        nfc_poll_irq(now_sec);
+        rf_scanner_tick(now_sec, ble_get_connected() ? 1 : 0, (transfer_busy || epd_busy) ? 1 : 0);
+
+        if (rf_scanner_consume_new_device())
         {
-            led_blink_pulse(LED_COLOR_BLUE, 8000);
+            if (pet_state.led_mode > 0 && !epd_busy)
+            {
+                led_blink_pulse(LED_COLOR_BLUE, 25000);
+            }
+        }
+
+        if (rf_scanner_consume_window_done())
+        {
+            pet_runtime.rf_update_pending = 1;
+            if (ble_get_connected())
+            {
+                uint8_t telem[20];
+                uint8_t tlen = pet_pack_telemetry(telem, now_sec);
+                ble_send_rxtx_notify(telem, tlen);
+                tlen = pet_pack_extended_telemetry(telem, now_sec);
+                ble_send_rxtx_notify(telem, tlen);
+            }
         }
     }
-
-    if (rf_scanner_consume_window_done())
+    else
     {
-        pet_runtime.rf_update_pending = 1;
+        // Power-save in Photo/Slideshow mode: keep only RTC time & phone BLE control
+        if (rf_scanner_get_stats()->scanning_active)
+        {
+            rf_scanner_stop_window(now_sec);
+        }
     }
 
     uint8_t flag = 0;
     if (time_reached_period(Timer_CH_1, 30))
     {
-        battery_mv = get_battery_mv();
-        battery_level = get_battery_level(battery_mv);
-
-        // Re-read SSD1680 temperature sensor every ~5 minutes when EPD is idle
-        temp_refresh_div++;
-        if (temp_refresh_div >= 10 && !epd_busy && !transfer_busy)
+        if (tamagotchi_active)
         {
-            temp_refresh_div = 0;
-            temperature = (int8_t)EPD_refresh_temp();
-        }
-        else
-        {
-            temperature = (int8_t)EPD_read_temp();
-        }
+            battery_mv = get_battery_mv();
+            battery_level = get_battery_level(battery_mv);
 
-        pet_tick_30s(now_sec, (uint8_t)cur_time.tm_hour, (int8_t)temperature, battery_mv, battery_level, ble_get_connected() ? 1 : 0);
+            // Re-read SSD1680 temperature sensor every ~5 minutes when EPD is idle
+            temp_refresh_div++;
+            if (temp_refresh_div >= 10 && !epd_busy && !transfer_busy)
+            {
+                temp_refresh_div = 0;
+                temperature = (int8_t)EPD_refresh_temp();
+            }
+            else
+            {
+                temperature = (int8_t)EPD_read_temp();
+            }
+
+            pet_tick_30s(now_sec, (uint8_t)cur_time.tm_hour, (int8_t)temperature, battery_mv, battery_level, ble_get_connected() ? 1 : 0);
+        }
 
         set_adv_data(temperature * 10, battery_level, battery_mv);
         ble_send_battery(battery_level);
@@ -115,23 +139,25 @@ _attribute_ram_code_ void main_loop(void)
             uint8_t telem[20];
             uint8_t tlen = pet_pack_telemetry(telem, now_sec);
             ble_send_rxtx_notify(telem, tlen);
+            tlen = pet_pack_extended_telemetry(telem, now_sec);
+            ble_send_rxtx_notify(telem, tlen);
         }
         flag = 1;
     }
 
-    if (!flag && time_reached_period(Timer_CH_3, 17))
+    if (tamagotchi_active && !flag && time_reached_period(Timer_CH_3, 17))
     {
         set_air_tag_adv_data();
     }
 
-    // Ultra-short battery-saving RGB LED status pulse every 30s (or 10s in fast mode)
-    if (pet_state.led_mode > 0)
+    // Brief battery-saving RGB LED status pulse every 30s (or 10s in fast mode), Tamagotchi mode only
+    if (tamagotchi_active && pet_state.led_mode > 0)
     {
         uint32_t led_period = (pet_state.led_mode == 2) ? 10 : 30;
         if (time_reached_period(Timer_CH_0, led_period))
         {
             uint8_t led_color = pet_get_status_led_color(now_sec, ble_get_connected() ? 1 : 0);
-            led_blink_pulse(led_color, 1500);
+            led_blink_pulse(led_color, 5000);
         }
     }
 
@@ -147,7 +173,7 @@ _attribute_ram_code_ void main_loop(void)
     {
         bls_pm_setSuspendMask(SUSPEND_ADV | SUSPEND_CONN);
     }
-    else if (rf_scanner_get_stats()->scanning_active || nfc_is_debouncing())
+    else if (rf_scanner_get_stats()->scanning_active || (tamagotchi_active && nfc_is_debouncing()))
     {
         bls_pm_setSuspendMask(SUSPEND_DISABLE);
     }

@@ -17,7 +17,14 @@ extern settings_struct settings;
 static void push_pet_telemetry(void)
 {
 	uint8_t telem[20];
-	uint8_t len = pet_pack_telemetry(telem, get_unix_time());
+	uint32_t now_sec = get_unix_time();
+	uint8_t len = pet_pack_telemetry(telem, now_sec);
+	ble_send_rxtx_notify(telem, len);
+
+	len = pet_pack_extended_telemetry(telem, now_sec);
+	ble_send_rxtx_notify(telem, len);
+
+	len = pet_pack_name_telemetry(telem);
 	ble_send_rxtx_notify(telem, len);
 }
 
@@ -96,6 +103,7 @@ void cmd_parser(void *p)
 							((uint32_t)req->dat[4]);
 		set_time(new_time, (uint16_t)((req->dat[5] << 8) | req->dat[6]), req->dat[7], req->dat[8], req->dat[9]);
 		pet_runtime.need_display_refresh = 1;
+		push_pet_telemetry();
 	}
 	else if (inData == 0xDE)
 	{
@@ -126,6 +134,7 @@ void cmd_parser(void *p)
 		{
 			pet_start_slideshow(&slideshow_cfg);
 		}
+		push_pet_telemetry();
 	}
 	else if (inData == 0xE2)
 	{
@@ -171,7 +180,7 @@ void cmd_parser(void *p)
 		pet_save_to_flash();
 		push_pet_telemetry();
 	}
-	else if (inData == 0xC6) // Query 20-byte Tamagotchi telemetry
+	else if (inData == 0xC6) // Query Tamagotchi telemetry
 	{
 		push_pet_telemetry();
 	}
@@ -182,8 +191,15 @@ void cmd_parser(void *p)
 		pet_runtime.need_display_refresh = 1;
 		push_pet_telemetry();
 	}
-	else if (inData == 0xC8) // Trigger immediate BLE RF scan window
+	else if (inData == 0xC8) // Trigger immediate BLE RF scan window (Tamagotchi mode)
 	{
-		rf_scanner_start_window(get_unix_time(), ble_get_connected() ? 1 : 0);
+		if (pet_runtime.display_mode == DISPLAY_MODE_TAMAGOTCHI)
+		{
+			rf_scanner_start_window(get_unix_time(), ble_get_connected() ? 1 : 0);
+		}
+		else
+		{
+			push_pet_telemetry();
+		}
 	}
 }
