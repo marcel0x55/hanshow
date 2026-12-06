@@ -76,6 +76,7 @@ static RAM tamagotchi_view_t prev_view;
 static RAM uint8_t last_drawn_min = 100;
 static RAM uint8_t last_rf_devs_drawn = 0xFF;
 static RAM uint8_t anim_frame = 0;
+static RAM uint16_t partial_updates_since_full = 0;
 
 RAM uint8_t epd_temperature_is_read = 0;
 RAM uint8_t epd_temperature = 0;
@@ -86,6 +87,7 @@ void epd_invalidate_partial_cache(void)
 {
     has_drawn_once = 0;
     has_prev_view = 0;
+    partial_updates_since_full = 0;
 }
 
 uint8_t epd_buffer[epd_buffer_size];
@@ -1738,6 +1740,11 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
     if (use_full)
     {
         last_full_refresh_sec = now_sec;
+        partial_updates_since_full = 0;
+    }
+    else
+    {
+        partial_updates_since_full++;
     }
     last_drawn_min = cur_view.tm_min;
     last_rf_devs_drawn = cur_view.last_unique_devices;
@@ -1807,6 +1814,7 @@ void epd_update(struct date_time _time, uint16_t battery_mv, int16_t temperature
         uint8_t do_full = (!has_drawn_once ||
                            pet_runtime.force_full_refresh ||
                            epd_wait_update ||
+                           partial_updates_since_full >= 60u ||
                            (now_sec - last_full_refresh_sec) >= full_interval_sec) ? 1 : 0;
 
         uint8_t rf_changed = (rf->last_unique_devices != last_rf_devs_drawn) ? 1 : 0;
