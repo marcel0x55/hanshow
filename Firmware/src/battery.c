@@ -80,24 +80,22 @@ _attribute_ram_code_ uint16_t get_adc_reading(ADC_InputPchTypeDef p_ain, ADC_Inp
 
 _attribute_ram_code_ uint16_t get_battery_mv(void)
 {
-	/*gpio_set_output_en(GPIO_PB7, 1);
-	gpio_set_input_en(GPIO_PB7, 0);
-	gpio_write(GPIO_PB7, 1);
-	return get_adc_reading(B7P, GND);*/
-    adc_init();
+	adc_init();
 	adc_vbat_init(GPIO_PB7);
-    adc_power_on_sar_adc(1);
-	return adc_sample_and_get_result();
+	adc_power_on_sar_adc(1);
+	uint16_t batt_mv = (uint16_t)adc_sample_and_get_result();
+	adc_power_on_sar_adc(0);
+	adc_enable_clk_24m_to_sar_adc(0);
+	adc_base_pin_init(GPIO_PB7);
+	return batt_mv;
 }
 
 _attribute_ram_code_ uint8_t get_battery_level(uint16_t battery_mv)
 {
-	uint8_t battery_level = (battery_mv - 2200) / (31 - 22);
-	if (battery_level > 100)
-		battery_level = 100;
-	if (battery_mv < 2200)
-		battery_level = 0;
-	return battery_level;
+	if (battery_mv <= 2200)
+		return 0;
+	uint32_t pct = (uint32_t)(battery_mv - 2200u) / 9u;
+	return (pct > 100u) ? 100u : (uint8_t)pct;
 }
 
 _attribute_ram_code_ void adc_temp_init(void)
@@ -128,12 +126,14 @@ _attribute_ram_code_ void adc_temp_init(void)
 _attribute_ram_code_ uint16_t get_temperature_c(void)
 {
 	analog_write(0x07, analog_read(0x07) & (~BIT(4)));
-    adc_init();
+	adc_init();
 	adc_temp_init();
-    adc_power_on_sar_adc(1);
-	uint16_t temp_reading = adc_sample_and_get_result();
+	adc_power_on_sar_adc(1);
+	uint16_t temp_reading = (uint16_t)adc_sample_and_get_result();
+	adc_power_on_sar_adc(0);
+	adc_enable_clk_24m_to_sar_adc(0);
 	analog_write(0x07, analog_read(0x07) | BIT(4));
-    return temp_reading;
+	return temp_reading;
 	/*
 	uint16_t temp_reading;
 	analog_write(0x07, analog_read(0x07) & (~BIT(4)));

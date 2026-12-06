@@ -31,10 +31,17 @@ _attribute_ram_code_ void init_time(void)
     current_date.tm_sec = 17;
 }
 
+static uint8_t is_leap_year(uint16_t year)
+{
+    return ((year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)) ? 1 : 0;
+}
+
 _attribute_ram_code_ void handler_time(void)
 {
-    if (clock_time() - last_clock_increase >= one_second_trimmed)
+    uint8_t catchup = 0;
+    while (catchup < 10 && (clock_time() - last_clock_increase >= one_second_trimmed))
     {
+        catchup++;
         last_clock_increase += one_second_trimmed;
         current_unix_time++;
 
@@ -46,7 +53,11 @@ _attribute_ram_code_ void handler_time(void)
             if (current_date.tm_month < 1 || current_date.tm_month > 12) {
                 current_date.tm_month = 1;
             }
-            if (current_date.tm_day + 1 > map[current_date.tm_month - 1]) {
+            uint8_t dim = map[current_date.tm_month - 1];
+            if (current_date.tm_month == 2 && is_leap_year(current_date.tm_year)) {
+                dim = 29;
+            }
+            if (current_date.tm_day + 1 > dim) {
                 current_date.tm_day = 1;
                 if (current_date.tm_month + 1 > 12) {
                     current_date.tm_month = 1;

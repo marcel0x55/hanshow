@@ -80,6 +80,7 @@ static int32_t rssi_accum = 0;
 static RAM uint32_t scan_window_start_ms = 0;
 static RAM uint32_t last_scan_start_sec = 0;
 static RAM uint32_t last_scan_now_sec = 0;
+static RAM uint32_t last_summary_sec = 0;
 static RAM uint32_t last_new_dev_flash_sec = 0;
 static RAM uint16_t scan_win_seq = 0;
 static RAM uint8_t has_flashed_new_dev = 0;
@@ -528,7 +529,6 @@ void rf_scanner_on_adv_report(const uint8_t *mac, uint8_t addr_type, uint8_t eve
 
     if (pkt_ttype != TRACKER_NONE) {
         record_tracker(mac, pkt_ttype, pkt_sep, rssi, last_scan_now_sec);
-        refresh_tracker_summary(last_scan_now_sec);
     }
 }
 
@@ -544,6 +544,7 @@ void rf_scanner_init(void)
     memset(playdate_friends, 0, sizeof(playdate_friends));
     playdate_friend_head = 0;
     last_new_dev_flash_sec = 0;
+    last_summary_sec = 0;
     has_flashed_new_dev = 0;
     new_device_pending = 0;
     window_done_pending = 0;
@@ -676,8 +677,11 @@ void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transf
         return;
     }
 
-    refresh_tracker_summary(now_sec);
-    refresh_playdate_state(now_sec);
+    if (now_sec != last_summary_sec) {
+        last_summary_sec = now_sec;
+        refresh_tracker_summary(now_sec);
+        refresh_playdate_state(now_sec);
+    }
 
     if (last_scan_start_sec == 0 || now_sec < last_scan_start_sec) {
         last_scan_start_sec = (now_sec >= 25) ? (now_sec - 25) : 1;

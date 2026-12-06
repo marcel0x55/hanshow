@@ -6,21 +6,28 @@
 #include "led.h"
 #include "main.h"
 
+static RAM uint8_t led_pullups_done = 0;
+
 _attribute_ram_code_ void init_led(void)
 {
-    gpio_setup_up_down_resistor(LED_BLUE, PM_PIN_PULLUP_1M);
+    if (!led_pullups_done)
+    {
+        gpio_setup_up_down_resistor(LED_BLUE, PM_PIN_PULLUP_1M);
+        gpio_setup_up_down_resistor(LED_RED, PM_PIN_PULLUP_1M);
+        gpio_setup_up_down_resistor(LED_GREEN, PM_PIN_PULLUP_1M);
+        led_pullups_done = 1;
+    }
+
     gpio_write(LED_BLUE, 1);
     gpio_set_func(LED_BLUE, AS_GPIO);
     gpio_set_output_en(LED_BLUE, 1);
     gpio_set_input_en(LED_BLUE, 0);
 
     gpio_write(LED_RED, 1);
-    gpio_setup_up_down_resistor(LED_RED, PM_PIN_PULLUP_1M);
     gpio_set_func(LED_RED, AS_GPIO);
     gpio_set_output_en(LED_RED, 1);
     gpio_set_input_en(LED_RED, 0);
 
-    gpio_setup_up_down_resistor(LED_GREEN, PM_PIN_PULLUP_1M);
     gpio_write(LED_GREEN, 1);
     gpio_set_func(LED_GREEN, AS_GPIO);
     gpio_set_output_en(LED_GREEN, 1);

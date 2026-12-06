@@ -122,7 +122,9 @@ _attribute_ram_code_ void ble_disconnect_callback(uint8_t e, uint8_t *p, int n)
 	ble_connected = 0;
 	ota_started = 0;
 	epd_ble_reset_transfer();
+#if (UART_PRINT_DEBUG_ENABLE)
 	printf("BLE disconnected\r\n");
+#endif
 }
 
 _attribute_ram_code_ void user_set_rf_power(uint8_t e, uint8_t *p, int n)
@@ -139,7 +141,9 @@ _attribute_ram_code_ void ble_connect_callback(uint8_t e, uint8_t *p, int n)
 	ble_connected = 1;
 	ota_started = 0;
 	ble_set_connection_speed(200);
+#if (UART_PRINT_DEBUG_ENABLE)
 	printf("BLE connected\r\n");
+#endif
 }
 
 _attribute_ram_code_ void ble_set_connection_speed(uint16_t speed)
@@ -277,13 +281,15 @@ _attribute_ram_code_ void ble_send_temp(int16_t temp)
 {
 	my_tempVal[0] = temp & 0xFF;
 	my_tempVal[1] = temp >> 8;
-	bls_att_pushNotifyData(TEMP_LEVEL_INPUT_DP_H, my_tempVal, 2);
+	if (ble_connected)
+		bls_att_pushNotifyData(TEMP_LEVEL_INPUT_DP_H, my_tempVal, 2);
 }
 
 _attribute_ram_code_ void ble_send_battery(uint8_t value)
 {
 	my_batVal[0] = value;
-	bls_att_pushNotifyData(BATT_LEVEL_INPUT_DP_H, (uint8_t *)my_batVal, 1);
+	if (ble_connected)
+		bls_att_pushNotifyData(BATT_LEVEL_INPUT_DP_H, (uint8_t *)my_batVal, 1);
 }
 
 void ble_send_rxtx_notify(const uint8_t *data, uint8_t len)

@@ -23,8 +23,9 @@ RAM uint16_t battery_mv;
 RAM int16_t temperature;
 
 static RAM uint32_t last_1s_sec = 0;
-static RAM uint8_t temp_refresh_div = 0;
+static RAM uint8_t epd_wakeup_armed = 0;
 
+extern uint8_t AIR_TAG_OPEN;
 extern settings_struct settings;
 
 _attribute_ram_code_ void user_init_normal(void)
@@ -132,16 +133,10 @@ _attribute_ram_code_ void main_loop(void)
             battery_mv = get_battery_mv();
             battery_level = get_battery_level(battery_mv);
 
-            // Re-read SSD1680 temperature sensor every ~5 minutes when EPD is idle
-            temp_refresh_div++;
-            if (temp_refresh_div >= 10 && !epd_busy && !transfer_busy)
+            // Re-read SSD1680 temperature sensor only if >= 5 minutes elapsed since last EPD temp read
+            if (!epd_busy && !transfer_busy)
             {
-                temp_refresh_div = 0;
-                temperature = (int8_t)EPD_refresh_temp();
-            }
-            else
-            {
-                temperature = (int8_t)EPD_read_temp();
+                temperature = (int8_t)EPD_refresh_temp_if_stale(now_sec, 300);
             }
 
             pet_tick_30s(now_sec, (uint8_t)cur_time.tm_hour, (int8_t)temperature, battery_mv, battery_level, ble_get_connected() ? 1 : 0);
@@ -164,13 +159,13 @@ _attribute_ram_code_ void main_loop(void)
         flag = 1;
     }
 
-    if (tamagotchi_active && !flag && time_reached_period(Timer_CH_3, 17))
+    if (AIR_TAG_OPEN && tamagotchi_active && !flag && time_reached_period(Timer_CH_3, 17))
     {
         set_air_tag_adv_data();
     }
 
     // Brief battery-saving RGB LED status pulse every 30s (or 10s in fast mode), Tamagotchi mode only
-    if (tamagotchi_active && pet_state.led_mode > 0)
+    if (tamagotchi_active && pet_state.led_mode > 0 && !epd_busy)
     {
         uint32_t led_period = (pet_state.led_mode == 2) ? 10 : 30;
         if (time_reached_period(Timer_CH_0, led_period))
@@ -184,20 +179,35 @@ _attribute_ram_code_ void main_loop(void)
 
     if (epd_state_handler())
     {
-        cpu_set_gpio_wakeup(EPD_BUSY, 1, 1);
+        // Suspend CPU (~250uA vs 4.5mA) while retaining EPD GPIO power/reset pins until EPD_BUSY signals idle
+        if (!epd_wakeup_armed)
+        {
+            uint8_t busy_done_level = (epd_get_model() == 1) ? Level_High : Level_Low;
+            cpu_set_gpio_wakeup(EPD_BUSY, busy_done_level, 1);
+            epd_wakeup_armed = 1;
+        }
         bls_pm_setWakeupSource(PM_WAKEUP_PAD);
-        bls_pm_setSuspendMask(SUSPEND_DISABLE);
-    }
-    else if (transfer_busy)
-    {
         bls_pm_setSuspendMask(SUSPEND_ADV | SUSPEND_CONN);
-    }
-    else if (rf_scanner_get_stats()->scanning_active || (tamagotchi_active && nfc_is_debouncing()))
-    {
-        bls_pm_setSuspendMask(SUSPEND_DISABLE);
     }
     else
     {
-        blt_pm_proc();
+        if (epd_wakeup_armed)
+        {
+            cpu_set_gpio_wakeup(EPD_BUSY, Level_Low, 0);
+            bls_pm_setWakeupSource(0);
+            epd_wakeup_armed = 0;
+        }
+        if (transfer_busy)
+        {
+            bls_pm_setSuspendMask(SUSPEND_ADV | SUSPEND_CONN);
+        }
+        else if (rf_scanner_get_stats()->scanning_active || (tamagotchi_active && nfc_is_debouncing()))
+        {
+            bls_pm_setSuspendMask(SUSPEND_DISABLE);
+        }
+        else
+        {
+            blt_pm_proc();
+        }
     }
 }

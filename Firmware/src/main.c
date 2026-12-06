@@ -38,15 +38,17 @@ _attribute_ram_code_ int main (void)    //must run in ramcode
 	blc_app_loadCustomizedParameters();
 	
     init_led();
-	init_uart();
+	if (!deepRetWakeUp)
+		init_uart();
 	init_i2c();
 		
 	if( deepRetWakeUp ){
 		user_init_deepRetn ();
-		printf("\r\n\r\n\r\nBooting\r\n\r\n\r\n\r\n");
 	}
 	else{
+#if (UART_PRINT_DEBUG_ENABLE)
 		printf("\r\n\r\n\r\nBooting\r\n\r\n\r\n\r\n");
+#endif
 		user_init_normal ();
 	}	
     irq_enable();

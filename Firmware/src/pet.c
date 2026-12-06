@@ -287,8 +287,10 @@ void pet_tick_1s(uint32_t now_sec, uint8_t epd_busy)
             if (cur_dur < 5) cur_dur = 5;
             if (pet_runtime.slide_elapsed_sec >= cur_dur) {
                 pet_runtime.slide_elapsed_sec = 0;
-                pet_runtime.current_slide_idx = (uint8_t)((pet_runtime.current_slide_idx + 1) % slideshow_cfg.count);
-                pet_runtime.need_display_refresh = 1;
+                if (slideshow_cfg.count > 1) {
+                    pet_runtime.current_slide_idx = (uint8_t)((pet_runtime.current_slide_idx + 1) % slideshow_cfg.count);
+                    pet_runtime.need_display_refresh = 1;
+                }
             }
         }
     }
@@ -342,7 +344,7 @@ void pet_action_trust_tracker(const uint8_t *mac)
     rf_scanner_trust_mac(mac);
     rf_scanner_copy_trusted(pet_state.trusted_macs, &pet_state.trusted_count);
     pet_save_to_flash();
-    if (!rf_scanner_has_tracker_alert(0) && pet_state.mood == PET_MOOD_ALERT) {
+    if (!rf_scanner_has_tracker_alert(get_unix_time()) && pet_state.mood == PET_MOOD_ALERT) {
         pet_state.mood = PET_MOOD_HAPPY;
     }
     if (pet_runtime.display_mode == DISPLAY_MODE_TAMAGOTCHI) {

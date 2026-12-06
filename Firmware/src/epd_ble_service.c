@@ -18,7 +18,7 @@ extern uint8_t epd_buffer[epd_buffer_size];
 		return 0;                    \
 	}
 
-unsigned int byte_pos = 0;
+static RAM unsigned int byte_pos = 0;
 static RAM uint8_t epd_ble_transfer_active = 0;
 
 bool epd_ble_is_busy(void)
@@ -83,12 +83,14 @@ int epd_ble_handle_write(void *p)
 	case 0x02:
 		ASSERT_MIN_LEN(payload_len, 3);
 		byte_pos = ((unsigned int)payload[1] << 8) | payload[2];
+		epd_ble_transfer_active = 1;
 		return 0;
 
 	// Write chunk to BW (0xFF) or RED (other) buffer
 	case 0x03:
 	{
 		ASSERT_MIN_LEN(payload_len, 4);
+		epd_ble_transfer_active = 1;
 		unsigned int off = ((unsigned int)payload[2] << 8) | payload[3];
 		unsigned int data_len = payload_len - 4;
 		if ((off + data_len) > epd_buffer_size)
@@ -116,6 +118,11 @@ int epd_ble_handle_write(void *p)
 	// Decode & display a TIFF image in permanent Photo Mode
 	case 0x04:
 		epd_ble_transfer_active = 0;
+		ble_set_connection_speed(200);
+		if (byte_pos == 0 || byte_pos > epd_buffer_size)
+		{
+			return 0;
+		}
 		pet_enter_photo_mode(0);
 		epd_display_tiff(epd_buffer, (int)byte_pos);
 		return 0;

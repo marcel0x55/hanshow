@@ -19,6 +19,7 @@
 #include "OneBitDisplay.h"
 #include "TIFF_G4.h"
 extern const uint8_t ucMirror[];
+extern const uint8_t ucSmallFont[];
 
 RAM uint8_t epd_model = 0; // 0 = Undetected, 1 = BW213, 2 = BWR213, 3 = BWR154, 4 = BW213ICE, 5 = BWR296
 RAM uint8_t epd_update_state = 0;
@@ -34,6 +35,8 @@ static RAM uint8_t anim_frame = 0;
 
 RAM uint8_t epd_temperature_is_read = 0;
 RAM uint8_t epd_temperature = 0;
+static RAM uint32_t last_temp_sample_sec = 0;
+static RAM uint32_t epd_busy_start_sec = 0;
 
 uint8_t epd_buffer[epd_buffer_size];
 uint8_t epd_temp[epd_buffer_size];            // OneBitDisplay virtual buffer & BLE red plane upload
@@ -44,6 +47,11 @@ TIFFIMAGE tiff;
 void set_EPD_model(uint8_t model_nr)
 {
     epd_model = model_nr;
+}
+
+uint8_t epd_get_model(void)
+{
+    return epd_model;
 }
 
 void set_EPD_wait_flush(void)
@@ -108,6 +116,7 @@ _attribute_ram_code_ uint8_t EPD_read_temp(void)
     EPD_POWER_OFF();
 
     epd_temperature_is_read = 1;
+    last_temp_sample_sec = get_unix_time();
 
     return epd_temperature;
 }
@@ -116,6 +125,17 @@ uint8_t EPD_refresh_temp(void)
 {
     epd_temperature_is_read = 0;
     return EPD_read_temp();
+}
+
+uint8_t EPD_refresh_temp_if_stale(uint32_t now_sec, uint32_t max_age_sec)
+{
+    if (!epd_temperature_is_read ||
+        now_sec < last_temp_sample_sec ||
+        (now_sec - last_temp_sample_sec) >= max_age_sec)
+    {
+        return EPD_refresh_temp();
+    }
+    return epd_temperature;
 }
 
 _attribute_ram_code_ void EPD_Display(unsigned char *image, unsigned char *red_image, int size, uint8_t full_or_partial)
@@ -141,6 +161,8 @@ _attribute_ram_code_ void EPD_Display(unsigned char *image, unsigned char *red_i
         epd_temperature = EPD_BWR_296_Display_BWR(image, red_image, size, full_or_partial);
 
     epd_temperature_is_read = 1;
+    last_temp_sample_sec = get_unix_time();
+    epd_busy_start_sec = last_temp_sample_sec;
     epd_update_state = 1;
 }
 
@@ -167,17 +189,21 @@ _attribute_ram_code_ uint8_t epd_state_handler(void)
     case 0:
         break;
     case 1:
+    {
+        uint32_t now_sec = get_unix_time();
+        uint8_t timed_out = (now_sec >= epd_busy_start_sec && (now_sec - epd_busy_start_sec) >= 25u) ? 1 : 0;
         if (epd_model == 1)
         {
-            if (!EPD_IS_BUSY())
+            if (!EPD_IS_BUSY() || timed_out)
                 epd_set_sleep();
         }
         else
         {
-            if (EPD_IS_BUSY())
+            if (EPD_IS_BUSY() || timed_out)
                 epd_set_sleep();
         }
         break;
+    }
     }
     return epd_update_state;
 }
@@ -1193,10 +1219,8 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
     char line_buf[48];
 
     // =========================================================================
-    // PASS 1: Black/White plane -> epd_buffer
+    // PASS 1: Black/White plane -> epd_buffer (FixBuffer/FixBufferRed overwrite all bytes)
     // =========================================================================
-    memset(epd_buffer, 0x00, epd_buffer_size);
-    memset(epd_red_buffer, 0x00, epd_buffer_size);
     obdCreateVirtualDisplay(&obd, epd_width, epd_height, epd_temp);
     obdFill(&obd, 0, 0);
 
@@ -1596,16 +1620,54 @@ void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t
 
     obdDrawSprite(&obd, (uint8_t *)cat_red_sprites[red_pose], CAT_SPRITE_W, CAT_SPRITE_H, CAT_SPRITE_PITCH, cat_x, cat_y, 1);
 
-    // Static RED tracker badge in top-right (non-inverted crisp red strokes on white + clean underline)
+    // Static RED tracker badge in top-right (rounded solid RED pill y=0..8 with crisp white knockout icon & text)
     if (tracker_alert)
     {
         char tbadge[16];
         format_tracker_type_label(tbadge, rf->tracker_types, rf->tracker_stalking);
-        obdDrawSprite(&obd, (uint8_t *)icon_tracker_9x9, 9, 9, 2, 184, 0, 1);
-        obdWriteString(&obd, 0, 196, 0, tbadge, FONT_6x8, 0, 0);
-        int badge_end = 195 + (int)strlen(tbadge) * 6;
-        if (badge_end > 248) badge_end = 248;
-        obdDrawLine(&obd, 184, 9, badge_end, 9, 1, 0);
+        int len = (int)strlen(tbadge);
+        if (len > 7) len = 7;
+        int text_w = (len > 0) ? (len * 6 - 1) : 0;
+        int text_x = 247 - text_w;
+        int pill_x1 = text_x - 11;
+        if (pill_x1 < 182) pill_x1 = 182;
+
+        // Solid 9px rounded RED pill (y=0..8, leaving y=9..10 white gap above y=11 black divider)
+        obdRectangle(&obd, pill_x1, 0, 248, 8, 1, 1);
+        obdSetPixel(&obd, pill_x1, 0, 0, 0);
+        obdSetPixel(&obd, pill_x1, 8, 0, 0);
+        obdSetPixel(&obd, 248, 0, 0, 0);
+        obdSetPixel(&obd, 248, 8, 0, 0);
+
+        // 7x7 white disc with crisp 1px red '!' inside left side of pill
+        int ix = pill_x1 + 5;
+        obdRectangle(&obd, ix - 3, 1, ix + 3, 7, 0, 1);
+        obdSetPixel(&obd, ix - 3, 1, 1, 0);
+        obdSetPixel(&obd, ix + 3, 1, 1, 0);
+        obdSetPixel(&obd, ix - 3, 7, 1, 0);
+        obdSetPixel(&obd, ix + 3, 7, 1, 0);
+        obdDrawLine(&obd, ix, 2, ix, 4, 1, 0);
+        obdSetPixel(&obd, ix, 6, 1, 0);
+
+        // White knockout 5x7 glyphs centered vertically at y=1..7 (1px red top/bottom padding)
+        for (int ci = 0; ci < len; ci++)
+        {
+            uint8_t ch = (uint8_t)tbadge[ci];
+            if (ch < 32 || ch > 126) ch = '?';
+            const uint8_t *glyph = &ucSmallFont[(int)(ch - 32) * 5];
+            int gx = text_x + ci * 6;
+            for (int col = 0; col < 5; col++)
+            {
+                uint8_t bits = glyph[col];
+                for (int row = 0; row < 7; row++)
+                {
+                    if (bits & (1u << row))
+                    {
+                        obdSetPixel(&obd, gx + col, 1 + row, 0, 0);
+                    }
+                }
+            }
+        }
     }
 
     FixBufferRed(epd_temp, epd_red_buffer, epd_width, epd_height);
@@ -1691,13 +1753,12 @@ void epd_update(struct date_time _time, uint16_t battery_mv, int16_t temperature
                            (now_sec - last_full_refresh_sec) >= full_interval_sec) ? 1 : 0;
 
         uint8_t rf_changed = (rf->last_unique_devices != last_rf_devs_drawn) ? 1 : 0;
+        uint8_t awake_or_live = (pet_state.mood != PET_MOOD_SLEEPING ||
+                                 ble_get_connected() ||
+                                 rf->playdate_active ||
+                                 rf_scanner_has_tracker_alert(now_sec)) ? 1 : 0;
         uint8_t activity = (pet_runtime.need_display_refresh ||
-                            rf->last_unique_devices > 0 ||
-                            rf_changed ||
-                            ble_get_connected() ||
-                            rf->playdate_active ||
-                            rf_scanner_has_tracker_alert(now_sec) ||
-                            pet_state.mood != PET_MOOD_SLEEPING) ? 1 : 0;
+                            (awake_or_live && (rf->last_unique_devices > 0 || rf_changed || pet_state.mood != PET_MOOD_SLEEPING))) ? 1 : 0;
 
         uint8_t minute_changed = ((uint8_t)_time.tm_min != last_drawn_min) ? 1 : 0;
         uint8_t partial_due = (((now_sec - last_partial_refresh_sec) >= 10u && activity)) ? 1 : 0;

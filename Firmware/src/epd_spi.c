@@ -42,7 +42,7 @@ _attribute_ram_code_ void EPD_SPI_Write(unsigned char value)
 {
     unsigned char i;
 
-    WaitUs(10);
+    WaitUs(2);
     for (i = 0; i < 8; i++)
     {
         gpio_write(EPD_CLK, 0);

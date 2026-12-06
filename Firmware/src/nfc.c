@@ -24,13 +24,11 @@ _attribute_ram_code_ void nfc_restore_gpio(void)
     gpio_set_func(NFC_CS, AS_GPIO);
     gpio_set_output_en(NFC_CS, 1);
     gpio_set_input_en(NFC_CS, 0);
-    gpio_setup_up_down_resistor(NFC_CS, PM_PIN_PULLUP_10K);
 
     // gpio_init(0) resets PC4 input-enable register on deep-retention wakeup
     gpio_set_func(NFC_IRQ, AS_GPIO);
     gpio_set_output_en(NFC_IRQ, 0);
     gpio_set_input_en(NFC_IRQ, 1);
-    gpio_setup_up_down_resistor(NFC_IRQ, PM_PIN_PULLUP_10K);
 }
 
 void init_nfc(void)
@@ -38,6 +36,8 @@ void init_nfc(void)
     uint8_t reset_cmd[sizeof(nfc_reset_seq)];
     memcpy(reset_cmd, nfc_reset_seq, sizeof(nfc_reset_seq));
 
+    gpio_setup_up_down_resistor(NFC_CS, PM_PIN_PULLUP_10K);
+    gpio_setup_up_down_resistor(NFC_IRQ, PM_PIN_PULLUP_10K);
     nfc_restore_gpio();
 
     gpio_write(NFC_CS, 0);

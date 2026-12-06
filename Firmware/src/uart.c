@@ -10,10 +10,11 @@ void init_uart(void)
 {
 	gpio_set_func(TXD, AS_GPIO);
 	gpio_set_output_en(TXD, 1);
-	gpio_write(TXD, 0);
+	gpio_write(TXD, 1);
 	gpio_set_func(RXD, AS_GPIO);
 	gpio_set_input_en(RXD, 1);
 	gpio_set_output_en(RXD, 0);
+	gpio_setup_up_down_resistor(RXD, PM_PIN_PULLUP_1M);
 
 	uart_gpio_set(UART_TX_PB1, UART_RX_PA0);
 	uart_reset();
