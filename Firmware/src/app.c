@@ -66,7 +66,8 @@ _attribute_ram_code_ void main_loop(void)
     uint8_t transfer_busy = (ble_get_ota_started() || epd_ble_is_busy()) ? 1 : 0;
 
     // 1-second tick for photo timer, slideshow progression, and NFC tap polling
-    if (now_sec != last_1s_sec)
+    uint8_t tick_1s = (now_sec != last_1s_sec) ? 1 : 0;
+    if (tick_1s)
     {
         last_1s_sec = now_sec;
         pet_tick_1s(now_sec, epd_busy);
@@ -101,10 +102,16 @@ _attribute_ram_code_ void main_loop(void)
             pet_runtime.need_display_refresh = 1;
         }
 
-        if (rf_scanner_consume_window_done())
+        uint8_t window_done = rf_scanner_consume_window_done();
+        if (tick_1s || window_done)
+        {
+            pet_sync_live_mood(now_sec, (uint8_t)cur_time.tm_hour, (int8_t)temperature, battery_level, ble_get_connected() ? 1 : 0);
+        }
+
+        if (window_done)
         {
             pet_runtime.rf_update_pending = 1;
-            if (ble_get_connected())
+            if (ble_get_connected() && !transfer_busy)
             {
                 uint8_t telem[20];
                 uint8_t tlen = pet_pack_telemetry(telem, now_sec);
@@ -146,7 +153,7 @@ _attribute_ram_code_ void main_loop(void)
         ble_send_battery(battery_level);
         ble_send_temp(temperature * 10);
 
-        if (ble_get_connected())
+        if (ble_get_connected() && !transfer_busy)
         {
             uint8_t telem[20];
             uint8_t tlen = pet_pack_telemetry(telem, now_sec);
@@ -175,7 +182,10 @@ _attribute_ram_code_ void main_loop(void)
         }
     }
 
-    epd_update(cur_time, battery_mv, temperature);
+    if (!transfer_busy)
+    {
+        epd_update(cur_time, battery_mv, temperature);
+    }
 
     if (epd_state_handler())
     {

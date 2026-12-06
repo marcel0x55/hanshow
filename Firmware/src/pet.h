@@ -91,6 +91,7 @@ void pet_reset(void);
 void pet_save_to_flash(void);
 
 void pet_tick_1s(uint32_t now_sec, uint8_t epd_busy);
+void pet_sync_live_mood(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint8_t batt_pct, uint8_t ble_connected);
 void pet_tick_30s(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint16_t batt_mv, uint8_t batt_pct, uint8_t ble_connected);
 
 void pet_action_pet(void);
@@ -115,6 +116,7 @@ bool pet_load_photo_slot(uint8_t slot, uint8_t *bw_buf, uint8_t *red_buf);
 void pet_erase_photo_slot(uint8_t slot);
 
 uint8_t pet_get_status_led_color(uint32_t now_sec, uint8_t ble_connected);
+const char *pet_get_mood_caption_for(uint8_t stage, uint8_t mood, uint8_t playdate_active, uint8_t tracker_types, uint8_t tracker_stalking);
 const char *pet_get_mood_caption(void);
 const char *pet_get_env_label(uint8_t env_profile);
 uint8_t pet_pack_telemetry(uint8_t *out20, uint32_t now_sec);

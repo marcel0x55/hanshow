@@ -21,4 +21,5 @@ void epd_clear(void);
 
 void epd_update(struct date_time _time, uint16_t battery_mv, int16_t temperature);
 void epd_display_tamagotchi(struct date_time _time, uint16_t battery_mv, int16_t temperature, uint8_t full_or_partial);
+void epd_invalidate_partial_cache(void);
 

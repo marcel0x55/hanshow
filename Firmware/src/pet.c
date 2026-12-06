@@ -158,6 +158,29 @@ static void pet_recompute_mood_and_stage(uint32_t now_sec, uint8_t hour, int8_t 
     }
 }
 
+void pet_sync_live_mood(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint8_t batt_pct, uint8_t ble_connected)
+{
+    if (pet_runtime.display_mode != DISPLAY_MODE_TAMAGOTCHI) {
+        return;
+    }
+
+    const rf_scan_stats_t *rf = rf_scanner_get_stats();
+    uint8_t tracker_now = rf_scanner_has_tracker_alert(now_sec);
+    if (tracker_now && !prev_tracker_alert) {
+        pet_state.tracker_alerts_total++;
+    }
+
+    pet_recompute_mood_and_stage(now_sec, hour, temp_c, batt_pct, ble_connected);
+
+    if (pet_state.mood != prev_mood || tracker_now != prev_tracker_alert || rf->playdate_active != prev_playdate_active) {
+        pet_runtime.need_display_refresh = 1;
+    }
+
+    prev_mood = pet_state.mood;
+    prev_tracker_alert = tracker_now;
+    prev_playdate_active = rf->playdate_active;
+}
+
 void pet_tick_30s(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint16_t batt_mv, uint8_t batt_pct, uint8_t ble_connected)
 {
     pet_runtime.last_temp_c = temp_c;
@@ -504,13 +527,12 @@ uint8_t pet_get_status_led_color(uint32_t now_sec, uint8_t ble_connected)
     return LED_COLOR_GREEN;
 }
 
-const char *pet_get_mood_caption(void)
+const char *pet_get_mood_caption_for(uint8_t stage, uint8_t mood, uint8_t playdate_active, uint8_t tracker_types, uint8_t tracker_stalking)
 {
-    const rf_scan_stats_t *rf = rf_scanner_get_stats();
-    if (rf->playdate_active && pet_state.mood != PET_MOOD_ALERT) {
+    if (playdate_active && mood != PET_MOOD_ALERT) {
         return "Playdate! +XP";
     }
-    switch (pet_state.mood) {
+    switch (mood) {
     case PET_MOOD_EATING:   return "Sniffing RF!";
     case PET_MOOD_SLEEPING: return "Zzz... Cozy";
     case PET_MOOD_STRESSED: return "Too Crowded!";
@@ -518,23 +540,28 @@ const char *pet_get_mood_caption(void)
     case PET_MOOD_COLD:     return "Brrr! Chilly";
     case PET_MOOD_HOT:      return "Too Warm! :P";
     case PET_MOOD_ALERT: {
-        uint8_t t = rf->tracker_types;
-        if (rf->tracker_stalking > 0) {
-            if (t == TRACKER_APPLE_FINDMY) return "Tag Follows!";
-            if (t == TRACKER_TILE)         return "Tile Follows!";
+        if (tracker_stalking > 0) {
+            if (tracker_types == TRACKER_APPLE_FINDMY) return "Tag Follows!";
+            if (tracker_types == TRACKER_TILE)         return "Tile Follows!";
             return "Tag Follows!";
         }
-        if (t == TRACKER_APPLE_FINDMY) return "AirTag Near!";
-        if (t == TRACKER_SAMSUNG)      return "SmartTag!";
-        if (t == TRACKER_TILE)         return "Tile Near!";
-        if (t == TRACKER_GOOGLE_FMD)   return "FMD Tag Near!";
-        if (t == TRACKER_DULT)         return "DULT Tag!";
+        if (tracker_types == TRACKER_APPLE_FINDMY) return "AirTag Near!";
+        if (tracker_types == TRACKER_SAMSUNG)      return "SmartTag!";
+        if (tracker_types == TRACKER_TILE)         return "Tile Near!";
+        if (tracker_types == TRACKER_GOOGLE_FMD)   return "FMD Tag Near!";
+        if (tracker_types == TRACKER_DULT)         return "DULT Tag!";
         return "Trackers Near!";
     }
     case PET_MOOD_HAPPY:
     default:
-        return (pet_state.stage == PET_STAGE_CYBER) ? "Cyber Purr~" : "Purring~";
+        return (stage == PET_STAGE_CYBER) ? "Cyber Purr~" : "Purring~";
     }
+}
+
+const char *pet_get_mood_caption(void)
+{
+    const rf_scan_stats_t *rf = rf_scanner_get_stats();
+    return pet_get_mood_caption_for(pet_state.stage, pet_state.mood, rf->playdate_active, rf->tracker_types, rf->tracker_stalking);
 }
 
 const char *pet_get_env_label(uint8_t env_profile)
