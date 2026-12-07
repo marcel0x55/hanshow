@@ -82,6 +82,11 @@ _attribute_ram_code_ uint8_t time_reached_period(timer_channel ch, uint32_t seco
         last_reached_period[ch] = current_unix_time;
         return 1;
     }
+    if (current_unix_time < last_reached_period[ch])
+    {
+        last_reached_period[ch] = current_unix_time;
+        return 0;
+    }
     if (current_unix_time - last_reached_period[ch] >= seconds)
     {
         last_reached_period[ch] = current_unix_time;
@@ -92,11 +97,16 @@ _attribute_ram_code_ uint8_t time_reached_period(timer_channel ch, uint32_t seco
 
 _attribute_ram_code_ void set_time(uint32_t time_now, uint16_t time_year, uint8_t time_month, uint8_t time_day, uint8_t time_week)
 {
+    last_clock_increase = clock_time();
     current_unix_time = time_now;
     current_date.tm_year = time_year;
-    current_date.tm_month = time_month;
-    current_date.tm_day = time_day;
-    current_date.tm_week = time_week;
+    current_date.tm_month = (time_month >= 1 && time_month <= 12) ? time_month : 1;
+    uint8_t dim = map[current_date.tm_month - 1];
+    if (current_date.tm_month == 2 && is_leap_year(time_year)) {
+        dim = 29;
+    }
+    current_date.tm_day = (time_day >= 1 && time_day <= dim) ? time_day : 1;
+    current_date.tm_week = (uint8_t)(time_week % 7);
     current_date.tm_min = (current_unix_time / 60) % 60;
     current_date.tm_hour = ((current_unix_time / 60) / 60) % 24;
     current_date.tm_sec = current_unix_time % 60;

@@ -44,6 +44,9 @@ _attribute_ram_code_ void user_init_normal(void)
     set_adv_data(temperature * 10, battery_level, battery_mv);
     last_1s_sec = get_unix_time();
     led_blink_pulse(LED_COLOR_GREEN, 3000);
+    wd_set_interval_ms(15000, CLOCK_SYS_CLOCK_1MS);
+    wd_clear();
+    wd_start();
 }
 
 _attribute_ram_code_ void user_init_deepRetn(void)
@@ -52,11 +55,14 @@ _attribute_ram_code_ void user_init_deepRetn(void)
     rf_set_power_level_index(RF_POWER_P3p01dBm);
     blc_ll_recoverDeepRetention();
     nfc_restore_gpio();
-    ble_init_deepRetn();
+    wd_set_interval_ms(15000, CLOCK_SYS_CLOCK_1MS);
+    wd_clear();
+    wd_start();
 }
 
 _attribute_ram_code_ void main_loop(void)
 {
+    wd_clear();
     blt_sdk_main_loop();
     handler_time();
 
@@ -74,6 +80,8 @@ _attribute_ram_code_ void main_loop(void)
     }
 
     uint8_t tamagotchi_active = (pet_runtime.display_mode == DISPLAY_MODE_TAMAGOTCHI) ? 1 : 0;
+
+    uint8_t send_pet_telem = 0;
 
     if (tamagotchi_active)
     {
@@ -111,16 +119,7 @@ _attribute_ram_code_ void main_loop(void)
         if (window_done)
         {
             pet_runtime.rf_update_pending = 1;
-            if (ble_get_connected() && !transfer_busy)
-            {
-                uint8_t telem[20];
-                uint8_t tlen = pet_pack_telemetry(telem, now_sec);
-                ble_send_rxtx_notify(telem, tlen);
-                tlen = pet_pack_extended_telemetry(telem, now_sec);
-                ble_send_rxtx_notify(telem, tlen);
-                tlen = pet_pack_radar_telemetry(telem);
-                ble_send_rxtx_notify(telem, tlen);
-            }
+            send_pet_telem = 1;
         }
     }
     else
@@ -152,18 +151,19 @@ _attribute_ram_code_ void main_loop(void)
         set_adv_data(temperature * 10, battery_level, battery_mv);
         ble_send_battery(battery_level);
         ble_send_temp(temperature * 10);
-
-        if (ble_get_connected() && !transfer_busy)
-        {
-            uint8_t telem[20];
-            uint8_t tlen = pet_pack_telemetry(telem, now_sec);
-            ble_send_rxtx_notify(telem, tlen);
-            tlen = pet_pack_extended_telemetry(telem, now_sec);
-            ble_send_rxtx_notify(telem, tlen);
-            tlen = pet_pack_radar_telemetry(telem);
-            ble_send_rxtx_notify(telem, tlen);
-        }
+        send_pet_telem = 1;
         flag = 1;
+    }
+
+    if (send_pet_telem && ble_get_connected() && !transfer_busy)
+    {
+        uint8_t telem[20];
+        uint8_t tlen = pet_pack_telemetry(telem, now_sec);
+        ble_send_rxtx_notify(telem, tlen);
+        tlen = pet_pack_extended_telemetry(telem, now_sec);
+        ble_send_rxtx_notify(telem, tlen);
+        tlen = pet_pack_radar_telemetry(telem);
+        ble_send_rxtx_notify(telem, tlen);
     }
 
     if (AIR_TAG_OPEN && tamagotchi_active && !flag && time_reached_period(Timer_CH_3, 17))
@@ -220,4 +220,5 @@ _attribute_ram_code_ void main_loop(void)
             blt_pm_proc();
         }
     }
+    wd_clear();
 }

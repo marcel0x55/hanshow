@@ -384,6 +384,11 @@ int TIFF_openTIFFFile(TIFFIMAGE *pImage, const char *szFilename, TIFF_OPEN_CALLB
 int TIFF_openRAW(TIFFIMAGE *pImage, int iWidth, int iHeight, int iFillOrder, uint8_t *pData, int iDataSize, TIFF_DRAW_CALLBACK *pfnDraw)
 {
     memset(pImage, 0, sizeof(TIFFIMAGE));
+    if (iWidth <= 0 || iWidth > (MAX_IMAGE_WIDTH - 4) || iHeight <= 0 || !pData || iDataSize <= 0)
+    {
+        pImage->iError = TIFF_INVALID_PARAMETER;
+        return 0;
+    }
     pImage->pfnRead = readMem;
     pImage->pfnSeek = seekMem;
     pImage->pfnDraw = pfnDraw;
@@ -611,7 +616,7 @@ static int TIFFParseInfo(TIFFIMAGE *pPage)
         } // while
         s += TIFF_TAG_SIZE;
     }
-    if (iSamples * iBpp != 1) // we only support 1-bpp images
+    if (iSamples * iBpp != 1 || pPage->iWidth <= 0 || pPage->iWidth > (MAX_IMAGE_WIDTH - 4) || pPage->iHeight <= 0) // we only support 1-bpp images within buffer limits
     {
         pPage->iError = TIFF_UNSUPPORTED_FEATURE;
         return 0;
@@ -877,6 +882,11 @@ uint32_t ulBits, ulBitOff;
 uint8_t *pBuf, *pBufEnd;
 
     xsize = pPage->iWidth; /* For performance reasons */
+    if (xsize <= 0 || xsize > (MAX_IMAGE_WIDTH - 4) || pPage->iHeight <= 0 || pPage->TIFFFile.iSize <= 0)
+    {
+        pPage->iError = TIFF_INVALID_PARAMETER;
+        return 0;
+    }
     CurFlips = pPage->CurFlips;
     RefFlips = pPage->RefFlips;
     
@@ -925,9 +935,19 @@ uint8_t *pBuf, *pBufEnd;
       }
       while (a0 < xsize)   /* Decode this line */
          {
+         if (pCur >= &CurFlips[MAX_IMAGE_WIDTH - 3] || pRef >= &RefFlips[MAX_IMAGE_WIDTH - 2])
+            {
+            pPage->iError = TIFF_DECODE_ERROR;
+            goto pilreadg4z;
+            }
          if (ulBitOff > (REGISTER_WIDTH-8)) // need at least 7 unused bits
             {
             pBuf += (ulBitOff >> 3);
+            if (pBuf > &pPage->ucFileBuf[FILE_BUF_SIZE - 4])
+               {
+               pPage->iError = TIFF_DECODE_ERROR;
+               goto pilreadg4z;
+               }
             ulBitOff &= 7;
             ulBits = MOTOLONG(pBuf);
             }

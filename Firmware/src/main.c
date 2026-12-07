@@ -39,8 +39,12 @@ _attribute_ram_code_ int main (void)    //must run in ramcode
 	
     init_led();
 	if (!deepRetWakeUp)
+	{
+#if (UART_PRINT_DEBUG_ENABLE)
 		init_uart();
-	init_i2c();
+#endif
+		init_i2c();
+	}
 		
 	if( deepRetWakeUp ){
 		user_init_deepRetn ();

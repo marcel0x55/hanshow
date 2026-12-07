@@ -4,6 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>E-Ink Cat Studio — Companion &amp; Photo Uploader</title>
+  <meta name="description" content="Web Bluetooth companion, 3-color E-Ink photo studio, slideshow manager, QR card maker, and NFC writer for the Hanshow Stellar 2.13-inch E-Paper Tamagotchi tag." />
+  <meta property="og:title" content="E-Ink Cat Studio — Companion &amp; Photo Uploader" />
+  <meta property="og:description" content="Upload crisp 3-color E-Ink photos, build slideshows, write NFC actions, and monitor live pet telemetry and nearby Bluetooth radar." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -11,13 +14,13 @@
   <script src="js/utils.js"></script>
   <style>
     :root {
-      --bg: #f5f4ef;
+      --bg: #f4f3ee;
       --surface: #ffffff;
-      --surface-alt: #eeece4;
-      --border: #ddd9cc;
-      --border-strong: #c5bfb0;
-      --ink: #171715;
-      --ink-muted: #5e5a50;
+      --surface-alt: #efede5;
+      --border: #e1ddd0;
+      --border-strong: #c8c1b1;
+      --ink: #161614;
+      --ink-muted: #5d594f;
       --accent-blue: #1d4ed8;
       --accent-blue-soft: #eff6ff;
       --accent-red: #dc2626;
@@ -27,13 +30,18 @@
       --accent-amber-soft: #fffbeb;
       --radius: 12px;
       --radius-sm: 8px;
-      --shadow: 0 1px 2px rgba(23, 23, 21, 0.05), 0 4px 14px rgba(23, 23, 21, 0.04);
+      --shadow: 0 1px 2px rgba(22, 22, 20, 0.04), 0 6px 18px rgba(22, 22, 20, 0.035);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
       --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
 
     body {
       font-family: var(--font-sans);
@@ -43,6 +51,11 @@
       min-height: 100vh;
       font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent-blue);
+      outline-offset: 2px;
     }
 
     a { color: var(--accent-blue); text-decoration: none; }
@@ -65,7 +78,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 24px;
     }
 
     .brand {
@@ -73,12 +86,15 @@
       align-items: center;
       gap: 10px;
       min-width: 0;
+      color: var(--ink);
+      text-decoration: none;
     }
+    .brand:hover { text-decoration: none; }
 
     .brand-mark {
-      width: 38px;
-      height: 38px;
-      border-radius: 9px;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
       background: var(--ink);
       color: #ffffff;
       display: grid;
@@ -92,8 +108,8 @@
       position: absolute;
       bottom: 4px;
       right: 4px;
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 2px;
       background: var(--accent-red);
     }
@@ -103,20 +119,13 @@
       font-weight: 800;
       letter-spacing: -0.02em;
       line-height: 1.15;
-    }
-
-    .brand-sub {
-      font-size: 0.76rem;
-      color: var(--ink-muted);
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .top-nav {
       display: flex;
       align-items: center;
-      gap: 18px;
+      gap: 20px;
       font-size: 0.86rem;
       font-weight: 600;
     }
@@ -124,11 +133,15 @@
     .top-nav a {
       color: var(--ink-muted);
       padding: 6px 2px;
-      transition: color 0.14s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border-bottom: 2px solid transparent;
+      transition: color 0.16s var(--ease-out), border-color 0.16s var(--ease-out);
     }
 
     .top-nav a:hover {
       color: var(--ink);
+      border-bottom-color: var(--ink);
       text-decoration: none;
     }
 
@@ -146,6 +159,7 @@
       font-size: 0.82rem;
       font-weight: 600;
       color: var(--ink-muted);
+      white-space: nowrap;
     }
 
     .conn-dot {
@@ -154,6 +168,7 @@
       border-radius: 50%;
       background: #9ca3af;
       flex-shrink: 0;
+      transition: background 0.18s ease;
     }
     .conn-dot.online { background: var(--accent-green); }
     .conn-dot.busy { background: var(--accent-amber); }
@@ -162,7 +177,7 @@
       .top-nav { display: none; }
     }
 
-    /* Sub-toolbar below sticky header */
+    /* Sub-toolbar & Page Intro below sticky header */
     .quick-bar {
       max-width: 1280px;
       margin: 14px auto 0;
@@ -171,7 +186,26 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
+    }
+
+    .quick-bar-intro {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .quick-bar-intro h1 {
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      text-wrap: balance;
+    }
+
+    .quick-bar-intro p {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
     }
 
     .quick-bar-group {
@@ -353,6 +387,11 @@
       flex-direction: column;
       align-items: center;
       gap: 9px;
+      transition: border-color 0.16s var(--ease-out), box-shadow 0.16s var(--ease-out);
+    }
+    .epd-bezel.dragover {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.25);
     }
 
     .epd-screen-frame {
@@ -370,7 +409,7 @@
       height: auto;
       aspect-ratio: 250 / 122;
       image-rendering: pixelated;
-      cursor: crosshair;
+      cursor: default;
       touch-action: none;
     }
 
@@ -378,13 +417,29 @@
       width: 100%;
       max-width: 500px;
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      color: #b4b0a4;
+      color: #c2beb3;
       font-family: var(--font-mono);
       font-size: 0.72rem;
       gap: 8px;
       flex-wrap: wrap;
     }
+
+    .bezel-compare-btn {
+      min-height: 28px;
+      padding: 2px 10px;
+      font-size: 0.72rem;
+      font-family: var(--font-sans);
+      font-weight: 600;
+      border-radius: 5px;
+      border: 1px solid #45443e;
+      background: #272724;
+      color: #f4f3ee;
+      display: none;
+    }
+    .bezel-compare-btn:hover:not(:disabled) { background: #363631; color: #ffffff; }
+    .bezel-compare-btn.active { background: var(--accent-blue); border-color: var(--accent-blue); color: #ffffff; }
 
     .dropzone {
       border: 2px dashed var(--border-strong);
@@ -515,10 +570,29 @@
     }
 
     /* Telemetry Stats */
+    .offline-hint {
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
       margin-bottom: 14px;
     }
     @media (max-width: 640px) {
@@ -526,20 +600,17 @@
     }
 
     .kpi-box {
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
+      background: var(--surface);
       padding: 9px 11px;
     }
     .kpi-label {
-      font-size: 0.7rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      font-size: 0.72rem;
+      letter-spacing: 0.01em;
       color: var(--ink-muted);
-      font-weight: 700;
+      font-weight: 600;
     }
     .kpi-val {
-      font-size: 0.94rem;
+      font-size: 0.9rem;
       font-weight: 700;
       font-family: var(--font-mono);
       margin-top: 2px;
@@ -556,9 +627,13 @@
       grid-template-columns: 64px 1fr 44px;
       align-items: center;
       gap: 8px;
-      font-size: 0.8rem;
-      font-family: var(--font-mono);
+      font-size: 0.82rem;
       font-weight: 600;
+    }
+    .stat-row > span:last-child {
+      font-family: var(--font-mono);
+      text-align: right;
+      font-size: 0.8rem;
     }
     .bar-bg {
       height: 10px;
@@ -571,9 +646,10 @@
       height: 100%;
       background: var(--ink);
       width: 0%;
-      transition: width 0.25s ease;
+      transition: width 0.22s var(--ease-out), background 0.2s ease;
     }
     .bar-fg.red { background: var(--accent-red); }
+    .bar-fg.amber { background: var(--accent-amber); }
     .bar-fg.green { background: var(--accent-green); }
 
     .brand-grid {
@@ -592,7 +668,7 @@
       text-align: center;
       background: var(--surface);
     }
-    .brand-name { font-size: 0.7rem; color: var(--ink-muted); font-weight: 700; }
+    .brand-name { font-size: 0.72rem; color: var(--ink-muted); font-weight: 600; }
     .brand-count { font-size: 1.05rem; font-weight: 800; font-family: var(--font-mono); }
 
     /* Slideshow */
@@ -605,7 +681,7 @@
     .slide-card {
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      background: var(--surface-alt);
+      background: var(--surface);
       padding: 10px;
       display: flex;
       flex-direction: column;
@@ -635,10 +711,35 @@
       font-size: 0.72rem;
       font-family: var(--font-mono);
       background: var(--surface);
+      cursor: pointer;
+      min-height: 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1px;
+      transition: border-color 0.14s ease, background 0.14s ease;
     }
+    .slot-chip:hover { border-color: var(--ink); }
     .slot-chip.saved {
       border-color: var(--accent-blue);
       background: var(--accent-blue-soft);
+    }
+    .slot-chip.selected {
+      box-shadow: 0 0 0 2px var(--ink);
+    }
+
+    .page-footer {
+      max-width: 1280px;
+      margin: 0 auto 28px;
+      padding: 16px 16px 0;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      color: var(--ink-muted);
     }
 
     /* Illustrated End-User Guide */
@@ -774,7 +875,7 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand">
+      <a href="#top" class="brand">
         <div class="brand-mark" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M5 9l2-5 4 3h2l4-3 2 5c1 2 1 6-1 8-2 2-4 3-6 3s-4-1-6-3c-2-2-2-6-1-8z"/>
@@ -782,11 +883,8 @@
             <circle cx="14.5" cy="12" r="1" fill="currentColor"/>
           </svg>
         </div>
-        <div>
-          <div class="brand-title">E-Ink Cat Studio</div>
-          <div class="brand-sub">Hanshow Stellar 2.13" Companion</div>
-        </div>
-      </div>
+        <span class="brand-title">E-Ink Cat Studio</span>
+      </a>
 
       <nav class="top-nav" aria-label="Sections">
         <a href="#studioSection">Photo Studio</a>
@@ -806,12 +904,14 @@
     </div>
   </header>
 
-  <div class="quick-bar">
+  <div id="top" class="quick-bar">
+    <div class="quick-bar-intro">
+      <h1>Hanshow Stellar 2.13" Companion</h1>
+      <p>Live Web Bluetooth pet monitor, 3-color E-Ink photo uploader, slideshow &amp; NFC writer</p>
+    </div>
     <div class="quick-bar-group">
       <button id="returnMainBtn" class="btn-primary" onclick="returnToTamagotchi()" title="Stop Photo or Slideshow Mode and return to your animated cat">Return to Tamagotchi</button>
       <button onclick="syncTimeAndDate()" title="Send your current clock, day of week, and date to the tag">Sync Time &amp; Date</button>
-    </div>
-    <div class="quick-bar-group">
       <a href="uart_flasher.html" class="btn btn-sm">UART Flasher</a>
       <a href="ATC_TLSR_PaperBLEcontrol.html" class="btn btn-sm">Legacy OTA</a>
     </div>
@@ -822,9 +922,9 @@
       Web Bluetooth is not available in this browser. Open this page in Chrome or Edge on desktop or Android (over localhost or HTTPS) to connect directly to your tag.
     </div>
 
-    <div id="trackerAlertBanner" class="tracker-banner">
+    <div id="trackerAlertBanner" class="tracker-banner" role="alert">
       <div>
-        <div style="font-weight:800;font-size:1rem;" id="trackerAlertTitle">TRACKER DETECTED NEARBY</div>
+        <div style="font-weight:800;font-size:1rem;" id="trackerAlertTitle">Separated Tracker Detected Nearby</div>
         <div style="font-size:0.86rem;margin-top:2px;" id="trackerAlertDetail">Waiting for scan results...</div>
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -838,18 +938,19 @@
       <section class="card" id="studioSection">
         <div class="card-header">
           <div>
-            <div class="card-title">Photo Mode &amp; Image Uploader</div>
-            <div class="card-sub">Drop any image, generate a QR code, or draw directly for the 3-color screen</div>
+            <div class="card-title">Photo Studio &amp; Image Uploader</div>
+            <div class="card-sub">Drop a photo on the screen or below — automatically tuned for 3-color E-Ink</div>
           </div>
-          <div class="meta-line" id="pixelStats">250 x 122 px</div>
+          <div class="meta-line" id="pixelStats">250 × 122 px</div>
         </div>
 
-        <div class="epd-bezel">
+        <div class="epd-bezel" id="bezelDropTarget">
           <div class="epd-screen-frame">
             <canvas id="previewCanvas" width="250" height="122"></canvas>
           </div>
           <div class="epd-bezel-meta">
-            <span>250x122 3-COLOR E-PAPER PREVIEW</span>
+            <span>250×122 · 3-Color E-Paper</span>
+            <button type="button" id="compareOrigBtn" class="bezel-compare-btn" title="Press and hold to view the unprocessed photo">Hold to Compare</button>
             <span id="previewTimeLabel">--</span>
           </div>
         </div>
@@ -857,10 +958,10 @@
 
         <div style="margin-top:14px;display:flex;flex-direction:column;gap:12px;">
           <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:stretch;">
-            <div id="dropzone" class="dropzone" onclick="document.getElementById('imageInput').click()">
+            <div id="dropzone" class="dropzone" role="button" tabindex="0" onclick="document.getElementById('imageInput').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('imageInput').click();}">
               <input type="file" id="imageInput" accept="image/*" style="display:none;" onchange="handleImageUpload(this.files[0])" />
               <div style="font-weight:700;font-size:0.92rem;">Drop an image here or tap to browse</div>
-              <div style="font-size:0.8rem;color:var(--ink-muted);margin-top:2px;">PNG, JPG, WebP, or SVG — fitted in Black, White &amp; Red</div>
+              <div style="font-size:0.8rem;color:var(--ink-muted);margin-top:2px;">PNG, JPG, WebP, or SVG — fitted cleanly in Black, White &amp; Red</div>
             </div>
             <button type="button" class="btn-blue" style="flex-direction:column;padding:12px 16px;min-width:128px;height:auto;" onclick="openQrModal()" title="Create a scannable QR code on the 250x122 screen">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -875,35 +976,39 @@
           <details class="settings-dropdown">
             <summary>
               <span>Photo Settings &amp; Quick Sketch</span>
-              <span style="font-size:0.76rem;font-weight:500;color:var(--ink-muted);margin-left:auto;">Default: Fill &amp; BWR Atkinson</span>
+              <span id="photoSettingsSummary" style="font-size:0.76rem;font-weight:500;color:var(--ink-muted);margin-left:auto;">Smart Auto · 3-Color Smart Photo</span>
             </summary>
             <div class="settings-dropdown-body">
               <div class="form-grid">
                 <div class="field">
                   <label for="fitMode">Crop &amp; Fit</label>
-                  <select id="fitMode" onchange="reprocessSourceImage()">
-                    <option value="cover" selected>Fill &amp; Center Crop</option>
-                    <option value="contain-white">Fit Whole (White Bars)</option>
-                    <option value="contain-black">Fit Whole (Black Bars)</option>
+                  <select id="fitMode" onchange="sourcePanX=0;sourcePanY=0;updatePhotoSettingsSummary();reprocessSourceImage()">
+                    <option value="auto" selected>Smart Auto (No Subject Loss)</option>
+                    <option value="cover">Fill Screen (Drag/Zoom)</option>
+                    <option value="contain-white">Fit Whole (White Frame)</option>
+                    <option value="contain-black">Fit Whole (Black Frame)</option>
                     <option value="stretch">Stretch to Screen</option>
                   </select>
                 </div>
                 <div class="field">
                   <label for="ditherMode">Color Style</label>
-                  <select id="ditherMode" onchange="reprocessSourceImage()">
-                    <option value="bwr_Atkinson" selected>3-Color Atkinson (Recommended)</option>
-                    <option value="bwr_floydsteinberg">3-Color Smooth Blend</option>
-                    <option value="Atkinson">Crisp Black &amp; White</option>
-                    <option value="floydsteinberg">Smooth Black &amp; White</option>
-                    <option value="bayer">Retro Halftone Grid</option>
-                    <option value="none">High-Contrast Line Art</option>
+                  <select id="ditherMode" onchange="updatePhotoSettingsSummary();reprocessSourceImage()">
+                    <option value="bwr_smart" selected>3-Color Smart Photo (Best Balance)</option>
+                    <option value="bwr_floydsteinberg">3-Color Vivid Blend (Floyd-Steinberg)</option>
+                    <option value="bwr_Atkinson">3-Color Crisp Art / Posters (Atkinson)</option>
+                    <option value="floydsteinberg">Smooth Black &amp; White (Photo)</option>
+                    <option value="stucki">Ultra-Smooth B&amp;W (Stucki)</option>
+                    <option value="Atkinson">Crisp Black &amp; White (Art)</option>
+                    <option value="bayer">Retro Halftone Grid (Bayer)</option>
+                    <option value="none">Threshold / Line Art</option>
                   </select>
                 </div>
                 <div class="field">
-                  <label>Orientation &amp; Tone</label>
+                  <label>Orientation &amp; Framing</label>
                   <div style="display:flex;gap:6px;">
                     <button type="button" class="btn-sm" style="flex:1;" onclick="toggleInvert()">Invert</button>
                     <button type="button" class="btn-sm" style="flex:1;" onclick="rotateSource90()">Rotate 90°</button>
+                    <button type="button" class="btn-sm" style="flex:1;" onclick="resetImageAdjustments()">Reset</button>
                   </div>
                 </div>
               </div>
@@ -914,8 +1019,23 @@
                   <input type="range" id="brightnessRange" min="-80" max="80" value="0" oninput="onAdjustmentChange()" />
                 </div>
                 <div class="field">
-                  <label for="contrastRange">Contrast <span id="contrastVal">12</span></label>
-                  <input type="range" id="contrastRange" min="-60" max="80" value="12" oninput="onAdjustmentChange()" />
+                  <label for="contrastRange">Contrast <span id="contrastVal">0</span></label>
+                  <input type="range" id="contrastRange" min="-60" max="80" value="0" oninput="onAdjustmentChange()" />
+                </div>
+                <div class="field">
+                  <label for="sharpnessRange">Sharpness <span id="sharpnessVal">35</span></label>
+                  <input type="range" id="sharpnessRange" min="0" max="100" value="35" oninput="onAdjustmentChange()" />
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label for="redBiasRange">Red Accent <span id="redBiasVal">45</span></label>
+                  <input type="range" id="redBiasRange" min="0" max="100" value="45" oninput="onAdjustmentChange()" />
+                </div>
+                <div class="field">
+                  <label for="zoomRange">Zoom <span id="zoomVal">1.00x</span></label>
+                  <input type="range" id="zoomRange" min="100" max="300" value="100" oninput="onAdjustmentChange()" />
                 </div>
                 <div class="field">
                   <label for="thresholdRange">B&amp;W Threshold <span id="thresholdVal">128</span></label>
@@ -923,10 +1043,18 @@
                 </div>
               </div>
 
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:0.78rem;color:var(--ink-muted);">
+                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--ink);font-weight:600;">
+                  <input type="checkbox" id="autoEnhanceChk" checked onchange="reprocessSourceImage()" style="width:auto;min-height:auto;accent-color:var(--accent-blue);" />
+                  Auto-Balance Tone for E-Ink
+                </label>
+                <span>Drag preview to pan · Scroll to zoom</span>
+              </div>
+
               <div style="padding-top:8px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                 <span style="font-size:0.8rem;font-weight:700;color:var(--ink-muted);">Quick Sketch:</span>
-                <select id="brushColor" style="width:auto;min-height:40px;font-size:0.82rem;">
-                  <option value="off">Inspect Only</option>
+                <select id="brushColor" onchange="updateCanvasCursor()" style="width:auto;min-height:40px;font-size:0.82rem;">
+                  <option value="off">Pan / Inspect</option>
                   <option value="#000000">Black Pen</option>
                   <option value="#ff0000">Red Pen</option>
                   <option value="#ffffff">White Eraser</option>
@@ -937,6 +1065,7 @@
                   <option value="4">4 px</option>
                   <option value="7">7 px</option>
                 </select>
+                <button type="button" class="btn-sm" id="sketchUndoBtn" onclick="undoCanvasEdit()" disabled>Undo</button>
                 <button type="button" class="btn-sm" onclick="clearPreviewCanvas('#ffffff')">Fill White</button>
                 <button type="button" class="btn-sm" onclick="clearPreviewCanvas('#000000')">Fill Black</button>
                 <button type="button" class="btn-sm" onclick="drawSampleCatCard()">Sample Cat</button>
@@ -985,12 +1114,16 @@
         <div class="card-header">
           <div>
             <div class="card-title">Live Pet &amp; Nearby Radar</div>
-            <div class="card-sub">Updated automatically from your tag every 30 seconds or right after a scan</div>
+            <div class="card-sub">Syncs automatically every 30 seconds or right after a scan</div>
           </div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn-sm" onclick="queryTelemetry()">Refresh</button>
             <button type="button" class="btn-sm" onclick="forceScreenRefresh()">Redraw Screen</button>
           </div>
+        </div>
+
+        <div id="telemetryOfflineHint" class="offline-hint">
+          <span>Not connected — click <strong>Connect Tag</strong> above to view live stats and pet your cat.</span>
         </div>
 
         <div class="kpi-grid">
@@ -1030,22 +1163,22 @@
 
         <div class="stat-bars">
           <div class="stat-row">
-            <span>FOOD</span>
+            <span>Food</span>
             <div class="bar-bg"><div class="bar-fg green" id="barFood"></div></div>
             <span id="valFood">--%</span>
           </div>
           <div class="stat-row">
-            <span>JOY</span>
+            <span>Joy</span>
             <div class="bar-bg"><div class="bar-fg" id="barJoy"></div></div>
             <span id="valJoy">--%</span>
           </div>
           <div class="stat-row">
-            <span>ENERGY</span>
+            <span>Energy</span>
             <div class="bar-bg"><div class="bar-fg" id="barEnergy"></div></div>
             <span id="valEnergy">--%</span>
           </div>
           <div class="stat-row">
-            <span>STRESS</span>
+            <span>Stress</span>
             <div class="bar-bg"><div class="bar-fg red" id="barStress"></div></div>
             <span id="valStress">--%</span>
           </div>
@@ -1055,23 +1188,23 @@
         <div style="padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-alt);">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
             <span style="font-size:0.84rem;font-weight:700;">Nearby Devices by Brand</span>
-            <span style="font-family:var(--font-mono);font-size:0.8rem;font-weight:700;" id="telCrowd">DEV: -- / -- · Peak: -- dBm</span>
+            <span style="font-family:var(--font-mono);font-size:0.8rem;font-weight:700;" id="telCrowd">Devices: -- / -- · Peak: -- dBm</span>
           </div>
           <div class="brand-grid">
             <div class="brand-box">
-              <div class="brand-name">APPLE (AP)</div>
+              <div class="brand-name">Apple (AP)</div>
               <div class="brand-count" id="brandApple">--</div>
             </div>
             <div class="brand-box">
-              <div class="brand-name">SAMSUNG (SM)</div>
+              <div class="brand-name">Samsung (SM)</div>
               <div class="brand-count" id="brandSamsung">--</div>
             </div>
             <div class="brand-box">
-              <div class="brand-name">GOOGLE (GG)</div>
+              <div class="brand-name">Google (GG)</div>
               <div class="brand-count" id="brandGoogle">--</div>
             </div>
             <div class="brand-box">
-              <div class="brand-name">OTHER (OT)</div>
+              <div class="brand-name">Other (OT)</div>
               <div class="brand-count" id="brandOther">--</div>
             </div>
           </div>
@@ -1096,7 +1229,7 @@
 
           <div class="form-grid">
             <div class="field">
-              <label for="petNameInput">Pet Name (max 10 letters)</label>
+              <label for="petNameInput">Pet Name (max 10 chars)</label>
               <div style="display:flex;gap:6px;">
                 <input type="text" id="petNameInput" maxlength="10" placeholder="MOCHI" />
                 <button type="button" class="btn-sm" onclick="savePetName()">Save</button>
@@ -1134,7 +1267,7 @@
 
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;">
             <div style="display:flex;align-items:center;gap:6px;font-size:0.82rem;color:var(--ink-muted);">
-              <span>Clock Offset (hours):</span>
+              <label for="hourOffsetInput">Clock Offset (hrs):</label>
               <input type="number" id="hourOffsetInput" min="-24" max="24" value="0" style="width:74px;min-height:40px;" />
             </div>
             <button type="button" class="btn-soft-red btn-sm" onclick="confirmAction('Reset Pet Progress?', 'This resets XP, food, joy, age, and counters back to a newborn Kitten.', () => sendRxTxHex('c7'))">Reset Pet Progress</button>
@@ -1148,13 +1281,15 @@
       <div class="card-header">
         <div>
           <div class="card-title">Slideshow &amp; Saved Photo Slots</div>
-          <div class="card-sub">Save up to 12 photos inside the tag, set how long each slide stays on screen, and choose when to return to your cat</div>
+          <div class="card-sub">Store up to 12 photos inside the tag, set per-slide timing, and choose when to return to your cat</div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <span class="meta-line" id="slideQueueSummary">0 slides</span>
           <input type="file" id="multiSlideInput" accept="image/*" multiple style="display:none;" onchange="handleMultiSlideFiles(this.files)" />
           <button type="button" class="btn-sm" onclick="document.getElementById('multiSlideInput').click()">+ Import Images</button>
           <button type="button" class="btn-sm" onclick="addCanvasToSlideshow()">+ Add Preview</button>
           <button type="button" class="btn-sm" onclick="sendRxTxHex('e104')">Resume Saved Slideshow</button>
+          <button type="button" class="btn-sm btn-soft-red" id="clearSlidesBtn" style="display:none;" onclick="clearSlideshowQueue()">Clear Queue</button>
         </div>
       </div>
 
@@ -1190,7 +1325,7 @@
         <summary style="cursor:pointer;font-size:0.84rem;font-weight:700;color:var(--ink-muted);padding:6px 0;">Manage Saved Photo Slots (Slots 0 – 11)</summary>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;">
           <span style="font-size:0.82rem;">Slot:</span>
-          <select id="directSlotIdx" style="width:120px;min-height:40px;">
+          <select id="directSlotIdx" onchange="updateSlotStrip()" style="width:120px;min-height:40px;">
             <option value="0">Slot 0</option><option value="1">Slot 1</option><option value="2">Slot 2</option>
             <option value="3">Slot 3</option><option value="4">Slot 4</option><option value="5">Slot 5</option>
             <option value="6">Slot 6</option><option value="7">Slot 7</option><option value="8">Slot 8</option>
@@ -1209,7 +1344,7 @@
       <div class="card-header">
         <div>
           <div class="card-title">NFC Tag Writer</div>
-          <div class="card-sub">Choose what happens when someone taps your tag with a smartphone (no phone app needed)</div>
+          <div class="card-sub">Program what opens when someone taps your tag with a phone (no phone app needed)</div>
         </div>
         <div class="meta-line" id="nfcSizeStats">Ready</div>
       </div>
@@ -1541,16 +1676,27 @@
       <div class="card-header" style="margin-bottom:10px;padding-bottom:8px;">
         <div>
           <div class="card-title">BLE Activity Console</div>
-          <div class="card-sub">Live command confirmations, upload progress &amp; tag events</div>
+          <div class="card-sub">Command confirmations, transfer progress, and connection logs</div>
         </div>
         <button type="button" class="btn-sm" onclick="clearLog()">Clear Log</button>
       </div>
-      <div id="logBox" class="log-box">Ready. Connect your Hanshow Stellar tag to view live stats or upload photos.</div>
+      <div id="logBox" class="log-box">Ready. Connect your Hanshow Stellar tag to view live telemetry or upload photos.</div>
     </section>
   </main>
 
+  <footer class="page-footer">
+    <span>E-Ink Cat Studio · Works offline in Chrome &amp; Edge via Web Bluetooth</span>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;">
+      <a href="#studioSection">Photo Studio</a>
+      <a href="#telemetrySection">Pet &amp; Radar</a>
+      <a href="#slideshowSection">Slideshow</a>
+      <a href="#nfcSection">NFC Writer</a>
+      <a href="#guideSection">How It Works</a>
+    </div>
+  </footer>
+
   <!-- In-app Confirm Modal (never window.confirm / window.alert) -->
-  <div id="confirmModal" class="modal-backdrop">
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" onclick="if (event.target === this) closeConfirmModal()">
     <div class="modal-card">
       <h3 id="confirmTitle" style="font-size:1.05rem;margin-bottom:6px;">Confirm Action</h3>
       <p id="confirmBody" style="font-size:0.86rem;color:var(--ink-muted);margin-bottom:16px;"></p>
@@ -1562,10 +1708,10 @@
   </div>
 
   <!-- QR Code Generator Modal -->
-  <div id="qrModal" class="modal-backdrop" onclick="if (event.target === this) closeQrModal()">
+  <div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle" onclick="if (event.target === this) closeQrModal()">
     <div class="modal-card" style="max-width:480px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="font-size:1.06rem;">QR Code Studio (250×122 E-Ink)</h3>
+        <h3 id="qrModalTitle" style="font-size:1.06rem;">QR Code Studio (250×122 E-Ink)</h3>
         <button type="button" class="btn-sm" style="min-height:36px;padding:4px 10px;" onclick="closeQrModal()">Close</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;">
@@ -1660,6 +1806,12 @@
     let sourceImage = null;
     let sourceRotation = 0;
     let sourceInverted = false;
+    let sourceZoom = 1;
+    let sourcePanX = 0;
+    let sourcePanY = 0;
+    let preDitherImageData = null;
+    let ditheredSnapshotData = null;
+    let sketchUndoStack = [];
     let photoDurationSec = 0;
     let slides = [];
     let confirmCallback = null;
@@ -1681,6 +1833,12 @@
       envProfile: 0, repeatPct: 0, playdateActive: 0, friendStage: 0,
       playdateRssi: -100, playdatesTotal: 0, trustedCount: 0
     };
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -1710,16 +1868,19 @@
       const dot = document.getElementById('connDot');
       const text = document.getElementById('connText');
       const btn = document.getElementById('connectBtn');
+      const offlineHint = document.getElementById('telemetryOfflineHint');
       dot.classList.remove('online', 'busy');
       if (connected) {
         dot.classList.add('online');
         text.textContent = label || 'Connected';
         btn.textContent = 'Disconnect';
         btn.classList.remove('btn-blue');
+        if (offlineHint) offlineHint.style.display = 'none';
       } else {
         text.textContent = label || 'Disconnected';
         btn.textContent = 'Connect Tag';
         btn.classList.add('btn-blue');
+        if (offlineHint) offlineHint.style.display = 'flex';
       }
     }
 
@@ -1854,13 +2015,27 @@
         petBox.dataset.stage = STAGE_NAMES[stage] || 'Kitten';
         petBox.textContent = `${petBox.dataset.name || 'MOCHI'} (${petBox.dataset.stage})`;
 
-        document.getElementById('barFood').style.width = `${food}%`;
+        const applyBarTone = (elId, val, invertWarning) => {
+          const el = document.getElementById(elId);
+          el.style.width = `${val}%`;
+          el.classList.remove('green', 'amber', 'red');
+          if (invertWarning) {
+            if (val >= 70) el.classList.add('red');
+            else if (val >= 35) el.classList.add('amber');
+          } else {
+            if (val <= 20) el.classList.add('red');
+            else if (val <= 45) el.classList.add('amber');
+            else el.classList.add('green');
+          }
+        };
+
+        applyBarTone('barFood', food, false);
         document.getElementById('valFood').textContent = `${food}%`;
-        document.getElementById('barJoy').style.width = `${joy}%`;
+        applyBarTone('barJoy', joy, false);
         document.getElementById('valJoy').textContent = `${joy}%`;
-        document.getElementById('barEnergy').style.width = `${energy}%`;
+        applyBarTone('barEnergy', energy, false);
         document.getElementById('valEnergy').textContent = `${energy}%`;
-        document.getElementById('barStress').style.width = `${stress}%`;
+        applyBarTone('barStress', stress, true);
         document.getElementById('valStress').textContent = `${stress}%`;
 
         document.getElementById('telCrowd').dataset.devs = devs;
@@ -1879,7 +2054,7 @@
           banner.classList.add('active');
           const stalking = Number(banner.dataset.stalking || 0);
           document.getElementById('trackerAlertTitle').textContent =
-            stalking > 0 ? 'PERSISTENT FOLLOWING TRACKER ALERT' : 'SEPARATED TRACKER DETECTED NEARBY';
+            stalking > 0 ? 'Persistent Following Tracker Alert' : 'Separated Tracker Detected Nearby';
           const macHint = lastRadarState.macStr ? ` (${lastRadarState.macStr})` : '';
           document.getElementById('trackerAlertDetail').textContent =
             `${decodeTrackerTypes(trkMask)}${macHint} — ${stalking > 0 ? 'seen following consistently across 10+ minutes' : 'advertising separated-from-owner status'}`;
@@ -1905,6 +2080,10 @@
         document.getElementById('brandSamsung').textContent = sm;
         document.getElementById('brandGoogle').textContent = gg;
         document.getElementById('brandOther').textContent = ot;
+        const crowdEl = document.getElementById('telCrowd');
+        if (Number(crowdEl.dataset.devs) === 255 && (ap + sm + gg + ot) > 255) {
+          crowdEl.dataset.devs = ap + sm + gg + ot;
+        }
 
         document.getElementById('crowdLimitInput').value = crowdLim;
         document.getElementById('fullRefreshInput').value = refMin;
@@ -2044,7 +2223,7 @@
       const lim = el.dataset.limit ?? '30';
       const peak = el.dataset.peak ?? '--';
       const crowded = Number(el.dataset.crowded || 0);
-      el.textContent = `DEV: ${devs} / ${lim}${crowded ? ' [CROWD!]' : ''} · Peak: ${peak} dBm`;
+      el.textContent = `Devices: ${devs} / ${lim}${crowded ? ' (Crowd!)' : ''} · Peak: ${peak} dBm`;
     }
 
     function updateActivityLine() {
@@ -2184,6 +2363,41 @@
     // =========================================================================
     // Image Studio & Crisp Sample BWR Cat Artwork (Strictly inside 250x122)
     // =========================================================================
+    function pushSketchUndo() {
+      sketchUndoStack.push(previewCtx.getImageData(0, 0, EPD_W, EPD_H));
+      if (sketchUndoStack.length > 12) sketchUndoStack.shift();
+      const undoBtn = document.getElementById('sketchUndoBtn');
+      if (undoBtn) undoBtn.disabled = sketchUndoStack.length === 0;
+    }
+
+    function undoCanvasEdit() {
+      if (!sketchUndoStack.length) return;
+      const snap = sketchUndoStack.pop();
+      previewCtx.putImageData(snap, 0, 0);
+      if (sourceImage) {
+        ditheredSnapshotData = snap;
+      }
+      const undoBtn = document.getElementById('sketchUndoBtn');
+      if (undoBtn) undoBtn.disabled = sketchUndoStack.length === 0;
+      updatePixelStats();
+    }
+
+    function updatePhotoSettingsSummary() {
+      const fitEl = document.getElementById('fitMode');
+      const modeEl = document.getElementById('ditherMode');
+      const summaryEl = document.getElementById('photoSettingsSummary');
+      if (!fitEl || !modeEl || !summaryEl) return;
+      const fitText = fitEl.options[fitEl.selectedIndex].text.split(' (')[0];
+      const modeText = modeEl.options[modeEl.selectedIndex].text.split(' (')[0];
+      summaryEl.textContent = `${fitText} · ${modeText}`;
+    }
+
+    function updateCompareBtnVisibility() {
+      const btn = document.getElementById('compareOrigBtn');
+      if (!btn) return;
+      btn.style.display = (sourceImage && preDitherImageData) ? 'inline-flex' : 'none';
+    }
+
     function handleImageUpload(file) {
       if (!file) return;
       const img = new Image();
@@ -2192,16 +2406,62 @@
         URL.revokeObjectURL(url);
         sourceImage = img;
         sourceRotation = 0;
+        sourceZoom = 1;
+        sourcePanX = 0;
+        sourcePanY = 0;
+        sketchUndoStack = [];
+        const undoBtn = document.getElementById('sketchUndoBtn');
+        if (undoBtn) undoBtn.disabled = true;
+        document.getElementById('zoomRange').value = 100;
+        document.getElementById('zoomVal').textContent = '1.00x';
+        updateCanvasCursor();
         reprocessSourceImage();
       };
       img.src = url;
     }
 
+    function updateCanvasCursor() {
+      const brush = document.getElementById('brushColor').value;
+      if (brush !== 'off') {
+        previewCanvas.style.cursor = 'crosshair';
+      } else if (sourceImage) {
+        previewCanvas.style.cursor = 'grab';
+      } else {
+        previewCanvas.style.cursor = 'default';
+      }
+    }
+
     function onAdjustmentChange() {
       document.getElementById('brightnessVal').textContent = document.getElementById('brightnessRange').value;
       document.getElementById('contrastVal').textContent = document.getElementById('contrastRange').value;
+      document.getElementById('sharpnessVal').textContent = document.getElementById('sharpnessRange').value;
+      document.getElementById('redBiasVal').textContent = document.getElementById('redBiasRange').value;
+      const zoomPct = parseInt(document.getElementById('zoomRange').value, 10) || 100;
+      sourceZoom = Math.max(1, Math.min(3, zoomPct / 100));
+      document.getElementById('zoomVal').textContent = sourceZoom.toFixed(2) + 'x';
       document.getElementById('thresholdVal').textContent = document.getElementById('thresholdRange').value;
       if (sourceImage) reprocessSourceImage();
+    }
+
+    function resetImageAdjustments() {
+      sourceRotation = 0;
+      sourceInverted = false;
+      sourceZoom = 1;
+      sourcePanX = 0;
+      sourcePanY = 0;
+      document.getElementById('fitMode').value = 'auto';
+      document.getElementById('ditherMode').value = 'bwr_smart';
+      document.getElementById('brightnessRange').value = 0;
+      document.getElementById('contrastRange').value = 0;
+      document.getElementById('sharpnessRange').value = 35;
+      document.getElementById('redBiasRange').value = 45;
+      document.getElementById('zoomRange').value = 100;
+      document.getElementById('thresholdRange').value = 128;
+      document.getElementById('autoEnhanceChk').checked = true;
+      updatePhotoSettingsSummary();
+      onAdjustmentChange();
+      if (!sourceImage) drawSampleCatCard();
+      showToast('Photo settings reset');
     }
 
     function toggleInvert() {
@@ -2209,6 +2469,7 @@
       if (sourceImage) {
         reprocessSourceImage();
       } else {
+        pushSketchUndo();
         const img = previewCtx.getImageData(0, 0, EPD_W, EPD_H);
         for (let i = 0; i < img.data.length; i += 4) {
           img.data[i] = 255 - img.data[i];
@@ -2222,7 +2483,175 @@
 
     function rotateSource90() {
       sourceRotation = (sourceRotation + 90) % 360;
+      sourcePanX = 0;
+      sourcePanY = 0;
       if (sourceImage) reprocessSourceImage();
+    }
+
+    // Multi-step mipmap downscaler: halves oversized high-res images progressively
+    // so fine details (hair, foliage, text) stay sharp without moire or aliasing.
+    function prepareMipmappedSource(img, targetUnrotatedW, targetUnrotatedH) {
+      let curW = img.naturalWidth || img.width;
+      let curH = img.naturalHeight || img.height;
+      const dstW = Math.max(2, Math.round(targetUnrotatedW));
+      const dstH = Math.max(2, Math.round(targetUnrotatedH));
+
+      if (curW <= dstW * 2 && curH <= dstH * 2) {
+        return img;
+      }
+
+      let srcCanvas = document.createElement('canvas');
+      let nextW = Math.max(dstW, Math.round(curW * 0.5));
+      let nextH = Math.max(dstH, Math.round(curH * 0.5));
+      srcCanvas.width = nextW;
+      srcCanvas.height = nextH;
+      let sCtx = srcCanvas.getContext('2d');
+      sCtx.imageSmoothingEnabled = true;
+      sCtx.imageSmoothingQuality = 'high';
+      sCtx.drawImage(img, 0, 0, nextW, nextH);
+      curW = nextW;
+      curH = nextH;
+
+      while (curW > dstW * 2 || curH > dstH * 2) {
+        nextW = Math.max(dstW, Math.round(curW * 0.5));
+        nextH = Math.max(dstH, Math.round(curH * 0.5));
+        if (nextW === curW && nextH === curH) break;
+        const stepCanvas = document.createElement('canvas');
+        stepCanvas.width = nextW;
+        stepCanvas.height = nextH;
+        const stepCtx = stepCanvas.getContext('2d');
+        stepCtx.imageSmoothingEnabled = true;
+        stepCtx.imageSmoothingQuality = 'high';
+        stepCtx.drawImage(srcCanvas, 0, 0, nextW, nextH);
+        srcCanvas = stepCanvas;
+        curW = nextW;
+        curH = nextH;
+      }
+      return srcCanvas;
+    }
+
+    function applyToneAutoBalanceAndSharpen(imgData, bounds, autoEnhance, bright, contrast, sharpness, inverted) {
+      const d = imgData.data;
+      const w = imgData.width;
+      const h = imgData.height;
+
+      // 1) Percentile Auto-Levels strictly inside actual image bounds (ignoring letterbox margins)
+      let blackPt = 0;
+      let lumaGain = 1.0;
+      if (autoEnhance) {
+        const hist = new Uint32Array(256);
+        let pixCount = 0;
+        for (let y = bounds.y0; y < bounds.y1; y++) {
+          let rowOff = (y * w + bounds.x0) * 4;
+          for (let x = bounds.x0; x < bounds.x1; x++, rowOff += 4) {
+            const lum = Math.min(255, Math.max(0, Math.round(0.299 * d[rowOff] + 0.587 * d[rowOff + 1] + 0.114 * d[rowOff + 2])));
+            hist[lum]++;
+            pixCount++;
+          }
+        }
+        if (pixCount >= 64) {
+          const pLowTarget = Math.floor(pixCount * 0.02);
+          const pHighTarget = Math.floor(pixCount * 0.98);
+          let acc = 0, pLow = 0, pHigh = 255;
+          for (let v = 0; v < 256; v++) {
+            acc += hist[v];
+            if (acc >= pLowTarget) { pLow = v; break; }
+          }
+          acc = 0;
+          for (let v = 0; v < 256; v++) {
+            acc += hist[v];
+            if (acc >= pHighTarget) { pHigh = v; break; }
+          }
+          const span = pHigh - pLow;
+          if (span >= 18 && span < 236) {
+            const rawGain = 240 / span;
+            const cappedGain = Math.min(1.65, rawGain);
+            // Blend 55% toward stretched tonal span to preserve natural mood while lifting dull lighting
+            lumaGain = 1 + (cappedGain - 1) * 0.55;
+            blackPt = pLow * 0.55;
+          }
+        }
+      }
+
+      // 2) Contrast + Brightness + Gentle E-Ink Midtone Curve + Invert
+      const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+      const luma = new Float32Array(w * h);
+
+      for (let y = 0; y < h; y++) {
+        const inY = (y >= bounds.y0 && y < bounds.y1);
+        for (let x = 0; x < w; x++) {
+          const idx = y * w + x;
+          const p = idx * 4;
+          const inBounds = inY && x >= bounds.x0 && x < bounds.x1;
+
+          let r = d[p], g = d[p + 1], b = d[p + 2];
+          if (inBounds) {
+            const origY = 0.299 * r + 0.587 * g + 0.114 * b;
+            let mappedY = (origY - blackPt) * lumaGain;
+            mappedY = mappedY < 0 ? 0 : (mappedY > 255 ? 255 : mappedY);
+            // Subtle S-curve on luminance only (+4.5% mid-contrast lift, protects highlights/shadows)
+            const yn = mappedY / 255;
+            mappedY = mappedY + 10 * (yn * (1 - yn) * (2 * yn - 1));
+            const satScale = Math.min(1.22, Math.max(0.85, lumaGain * 0.92 + 0.08));
+            r = mappedY + (r - origY) * satScale;
+            g = mappedY + (g - origY) * satScale;
+            b = mappedY + (b - origY) * satScale;
+
+            r = factor * (r + bright - 128) + 128;
+            g = factor * (g + bright - 128) + 128;
+            b = factor * (b + bright - 128) + 128;
+          }
+
+          if (inverted) {
+            r = 255 - r;
+            g = 255 - g;
+            b = 255 - b;
+          }
+
+          r = r < 0 ? 0 : (r > 255 ? 255 : r);
+          g = g < 0 ? 0 : (g > 255 ? 255 : g);
+          b = b < 0 ? 0 : (b > 255 ? 255 : b);
+
+          d[p] = Math.round(r);
+          d[p + 1] = Math.round(g);
+          d[p + 2] = Math.round(b);
+          d[p + 3] = 255;
+          luma[idx] = 0.299 * r + 0.587 * g + 0.114 * b;
+        }
+      }
+
+      // 3) Luminance-only 3x3 Unsharp Mask at exact 250x122 e-paper grid (no color fringing)
+      const sharpAmt = (Math.max(0, Math.min(100, sharpness)) / 100) * 0.85;
+      if (sharpAmt > 0.02) {
+        const xMin = Math.max(1, bounds.x0);
+        const xMax = Math.min(w - 1, bounds.x1);
+        const yMin = Math.max(1, bounds.y0);
+        const yMax = Math.min(h - 1, bounds.y1);
+        for (let y = yMin; y < yMax; y++) {
+          const row = y * w;
+          for (let x = xMin; x < xMax; x++) {
+            const idx = row + x;
+            const c = luma[idx];
+            const blur = (
+              4 * c +
+              2 * (luma[idx - 1] + luma[idx + 1] + luma[idx - w] + luma[idx + w]) +
+              luma[idx - w - 1] + luma[idx - w + 1] + luma[idx + w - 1] + luma[idx + w + 1]
+            ) * 0.0625;
+            const diff = c - blur;
+            // Small 2.2-level coring threshold keeps smooth gradients noise-free while sharpening real edges
+            if (diff > 2.2 || diff < -2.2) {
+              const boost = diff * sharpAmt;
+              const p = idx * 4;
+              const nr = d[p] + boost;
+              const ng = d[p + 1] + boost;
+              const nb = d[p + 2] + boost;
+              d[p]     = nr < 0 ? 0 : (nr > 255 ? 255 : Math.round(nr));
+              d[p + 1] = ng < 0 ? 0 : (ng > 255 ? 255 : Math.round(ng));
+              d[p + 2] = nb < 0 ? 0 : (nb > 255 ? 255 : Math.round(nb));
+            }
+          }
+        }
+      }
     }
 
     function reprocessSourceImage() {
@@ -2233,64 +2662,119 @@
       previewCtx.fillRect(0, 0, EPD_W, EPD_H);
 
       const rot90 = (sourceRotation === 90 || sourceRotation === 270);
-      const srcW = rot90 ? sourceImage.height : sourceImage.width;
-      const srcH = rot90 ? sourceImage.width : sourceImage.height;
+      const rawW = sourceImage.naturalWidth || sourceImage.width;
+      const rawH = sourceImage.naturalHeight || sourceImage.height;
+      const srcW = rot90 ? rawH : rawW;
+      const srcH = rot90 ? rawW : rawH;
+      const srcAspect = srcW / srcH;
 
-      let drawW = EPD_W, drawH = EPD_H;
-      if (fitMode === 'cover') {
-        const scale = Math.max(EPD_W / srcW, EPD_H / srcH);
-        drawW = srcW * scale;
-        drawH = srcH * scale;
+      let baseScale = 1;
+      let drawW = EPD_W;
+      let drawH = EPD_H;
+
+      if (fitMode === 'auto') {
+        // Landscape photos (>= 1.35:1) fill the 2.05:1 display edge-to-edge cleanly;
+        // Portrait/square photos fit in full on white so faces/subjects are never sliced off.
+        baseScale = (srcAspect >= 1.35)
+          ? Math.max(EPD_W / srcW, EPD_H / srcH)
+          : Math.min(EPD_W / srcW, EPD_H / srcH);
+        drawW = srcW * baseScale * sourceZoom;
+        drawH = srcH * baseScale * sourceZoom;
+      } else if (fitMode === 'cover') {
+        baseScale = Math.max(EPD_W / srcW, EPD_H / srcH);
+        drawW = srcW * baseScale * sourceZoom;
+        drawH = srcH * baseScale * sourceZoom;
       } else if (fitMode.startsWith('contain')) {
-        const scale = Math.min(EPD_W / srcW, EPD_H / srcH);
-        drawW = srcW * scale;
-        drawH = srcH * scale;
+        baseScale = Math.min(EPD_W / srcW, EPD_H / srcH);
+        drawW = srcW * baseScale * sourceZoom;
+        drawH = srcH * baseScale * sourceZoom;
+      } else {
+        drawW = EPD_W * sourceZoom;
+        drawH = EPD_H * sourceZoom;
       }
 
+      const maxPanX = Math.abs(drawW - EPD_W) * 0.5;
+      const maxPanY = Math.abs(drawH - EPD_H) * 0.5;
+      sourcePanX = Math.max(-maxPanX, Math.min(maxPanX, sourcePanX));
+      sourcePanY = Math.max(-maxPanY, Math.min(maxPanY, sourcePanY));
+
+      const targetUnrotW = rot90 ? drawH : drawW;
+      const targetUnrotH = rot90 ? drawW : drawH;
+      const sampledSource = prepareMipmappedSource(sourceImage, targetUnrotW, targetUnrotH);
+
+      const cx = EPD_W * 0.5 + sourcePanX;
+      const cy = EPD_H * 0.5 + sourcePanY;
+
       previewCtx.save();
-      previewCtx.translate(EPD_W / 2, EPD_H / 2);
+      previewCtx.imageSmoothingEnabled = true;
+      previewCtx.imageSmoothingQuality = 'high';
+      previewCtx.translate(cx, cy);
       previewCtx.rotate((sourceRotation * Math.PI) / 180);
       if (rot90) {
-        previewCtx.drawImage(sourceImage, -drawH / 2, -drawW / 2, drawH, drawW);
+        previewCtx.drawImage(sampledSource, -drawH * 0.5, -drawW * 0.5, drawH, drawW);
       } else {
-        previewCtx.drawImage(sourceImage, -drawW / 2, -drawH / 2, drawW, drawH);
+        previewCtx.drawImage(sampledSource, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
       }
       previewCtx.restore();
 
+      const bounds = {
+        x0: Math.max(0, Math.floor(cx - drawW * 0.5)),
+        y0: Math.max(0, Math.floor(cy - drawH * 0.5)),
+        x1: Math.min(EPD_W, Math.ceil(cx + drawW * 0.5)),
+        y1: Math.min(EPD_H, Math.ceil(cy + drawH * 0.5))
+      };
+
       const bright = parseInt(document.getElementById('brightnessRange').value, 10) || 0;
       const contrast = parseInt(document.getElementById('contrastRange').value, 10) || 0;
-      const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+      const sharpness = parseInt(document.getElementById('sharpnessRange').value, 10) || 0;
+      const redBias = parseInt(document.getElementById('redBiasRange').value, 10);
+      const autoEnhance = document.getElementById('autoEnhanceChk').checked;
+
+      // Save crisp pre-dither scaled photo so Hold-to-Compare is instantaneous
+      preDitherImageData = previewCtx.getImageData(0, 0, EPD_W, EPD_H);
+
       const img = previewCtx.getImageData(0, 0, EPD_W, EPD_H);
-      const d = img.data;
-      for (let i = 0; i < d.length; i += 4) {
-        for (let c = 0; c < 3; c++) {
-          let v = factor * (d[i + c] + bright - 128) + 128;
-          if (sourceInverted) v = 255 - v;
-          d[i + c] = Math.max(0, Math.min(255, Math.round(v)));
-        }
-        d[i + 3] = 255;
-      }
+      applyToneAutoBalanceAndSharpen(img, bounds, autoEnhance, bright, contrast, sharpness, sourceInverted);
       previewCtx.putImageData(img, 0, 0);
 
       const mode = document.getElementById('ditherMode').value;
       const thr = parseInt(document.getElementById('thresholdRange').value, 10) || 128;
       if (mode.startsWith('bwr')) {
-        ditheringCanvasByPalette(previewCanvas, bwrPalette, mode);
+        ditheringCanvasByPalette(previewCanvas, bwrPalette, mode, { redBias });
       } else {
         dithering(previewCtx, EPD_W, EPD_H, thr, mode);
       }
+      ditheredSnapshotData = previewCtx.getImageData(0, 0, EPD_W, EPD_H);
+      updateCompareBtnVisibility();
       updatePixelStats();
     }
 
     function clearPreviewCanvas(color) {
+      pushSketchUndo();
       sourceImage = null;
+      preDitherImageData = null;
+      ditheredSnapshotData = null;
+      sourceZoom = 1;
+      sourcePanX = 0;
+      sourcePanY = 0;
       previewCtx.fillStyle = color;
       previewCtx.fillRect(0, 0, EPD_W, EPD_H);
+      updateCompareBtnVisibility();
+      updateCanvasCursor();
       updatePixelStats();
     }
 
     function drawSampleCatCard() {
+      if (previewCanvas.dataset.initialized === '1') pushSketchUndo();
+      previewCanvas.dataset.initialized = '1';
       sourceImage = null;
+      preDitherImageData = null;
+      ditheredSnapshotData = null;
+      sourceZoom = 1;
+      sourcePanX = 0;
+      sourcePanY = 0;
+      updateCompareBtnVisibility();
+      updateCanvasCursor();
       const ctx = previewCtx;
 
       // Pure white 250x122 e-paper base
@@ -2812,6 +3296,11 @@
     function openQrModal() {
       document.getElementById('qrModal').classList.add('show');
       updateQrModalPreview();
+      requestAnimationFrame(() => {
+        const preset = document.getElementById('qrPresetType').value;
+        const target = document.getElementById(preset === 'wifi' ? 'qrWifiSsid' : 'qrContentInput');
+        if (target) target.focus();
+      });
     }
 
     function closeQrModal() {
@@ -2835,9 +3324,22 @@
     }
 
     function applyQrToPreview() {
+      pushSketchUndo();
       sourceImage = null;
+      preDitherImageData = null;
+      ditheredSnapshotData = null;
+      sourceZoom = 1;
+      sourcePanX = 0;
+      sourcePanY = 0;
+      updateCompareBtnVisibility();
+      updateCanvasCursor();
       const ok = renderQrToCanvasElement(previewCanvas);
-      if (!ok) return showToast('Check QR input first');
+      if (!ok) {
+        sketchUndoStack.pop();
+        const undoBtn = document.getElementById('sketchUndoBtn');
+        if (undoBtn) undoBtn.disabled = sketchUndoStack.length === 0;
+        return showToast('Check QR input first');
+      }
       updatePixelStats();
       closeQrModal();
       showToast('QR code rendered to preview');
@@ -3007,6 +3509,12 @@
             URL.revokeObjectURL(url);
             sourceImage = img;
             sourceRotation = 0;
+            sourceZoom = 1;
+            sourcePanX = 0;
+            sourcePanY = 0;
+            document.getElementById('zoomRange').value = 100;
+            document.getElementById('zoomVal').textContent = '1.00x';
+            updateCanvasCursor();
             reprocessSourceImage();
             const { bwBytes, redBytes, thumbUrl } = packCurrentCanvasToEpdPlanes();
             slides.push({
@@ -3049,11 +3557,33 @@
       if (isNaN(d) || d < 5) d = 5;
       if (d > 86400) d = 86400;
       slides[idx].duration = d;
+      updateSlideQueueSummary();
+    }
+
+    function clearSlideshowQueue() {
+      if (!slides.length) return;
+      slides = [];
+      renderSlides();
+      showToast('Slideshow queue cleared');
+    }
+
+    function updateSlideQueueSummary() {
+      const sumEl = document.getElementById('slideQueueSummary');
+      const clrBtn = document.getElementById('clearSlidesBtn');
+      if (clrBtn) clrBtn.style.display = slides.length ? 'inline-flex' : 'none';
+      if (!sumEl) return;
+      if (!slides.length) {
+        sumEl.textContent = 'Empty queue';
+        return;
+      }
+      const totalCycleSec = slides.reduce((acc, s) => acc + (s.duration || 20), 0);
+      sumEl.textContent = `${slides.length} slide${slides.length === 1 ? '' : 's'} · ${totalCycleSec}s cycle`;
     }
 
     function renderSlides() {
       const wrap = document.getElementById('slideQueueContainer');
       wrap.innerHTML = '';
+      updateSlideQueueSummary();
       if (!slides.length) {
         wrap.innerHTML = `<div style="grid-column:1/-1;padding:18px;text-align:center;color:var(--ink-muted);font-size:0.85rem;border:1px dashed var(--border-strong);border-radius:8px;">
           No slides in queue yet. Add the current preview or import up to 12 images to start a slideshow.
@@ -3064,9 +3594,9 @@
         const card = document.createElement('div');
         card.className = 'slide-card';
         card.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;font-family:var(--font-mono);font-weight:700;">
-            <span>SLOT ${idx} · ${s.name}</span>
-            <span style="color:${s.slotSynced ? 'var(--accent-green)' : 'var(--accent-amber)'};">${s.slotSynced ? 'SAVED' : 'PENDING'}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;font-family:var(--font-mono);font-weight:700;gap:6px;">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Slot ${idx} · ${escapeHtml(s.name)}</span>
+            <span style="flex-shrink:0;color:${s.slotSynced ? 'var(--accent-green)' : 'var(--accent-amber)'};">${s.slotSynced ? 'Saved' : 'Pending'}</span>
           </div>
           <img class="slide-thumb" src="${s.thumbUrl}" alt="Slide ${idx}" />
           <div style="display:flex;align-items:center;gap:6px;">
@@ -3111,6 +3641,8 @@
 
     function updateSlotStrip(activeSlotMask) {
       const strip = document.getElementById('slotStrip');
+      const selEl = document.getElementById('directSlotIdx');
+      const selectedIdx = selEl ? parseInt(selEl.value, 10) : 0;
       strip.innerHTML = '';
       let savedSlots = [];
       try { savedSlots = JSON.parse(localStorage.getItem('stellar_saved_slots') || '[]'); } catch (_) {}
@@ -3119,10 +3651,15 @@
         localStorage.setItem('stellar_saved_slots', JSON.stringify(savedSlots));
       }
       for (let i = 0; i < 12; i++) {
-        const chip = document.createElement('div');
+        const chip = document.createElement('button');
+        chip.type = 'button';
         const isSaved = savedSlots.includes(i);
-        chip.className = 'slot-chip' + (isSaved ? ' saved' : '');
+        chip.className = 'slot-chip' + (isSaved ? ' saved' : '') + (i === selectedIdx ? ' selected' : '');
         chip.innerHTML = `<div>Slot ${i}</div><div style="font-size:0.68rem;color:var(--ink-muted);">${isSaved ? 'Saved' : 'Empty'}</div>`;
+        chip.onclick = () => {
+          if (selEl) selEl.value = String(i);
+          updateSlotStrip();
+        };
         strip.appendChild(chip);
       }
     }
@@ -3429,9 +3966,11 @@
       const statsEl = document.getElementById('nfcSizeStats');
       if (built.error) {
         summaryEl.textContent = built.error;
+        summaryEl.style.color = 'var(--accent-red)';
         statsEl.textContent = 'Check fields';
       } else {
         summaryEl.textContent = built.summary;
+        summaryEl.style.color = 'var(--ink-muted)';
         statsEl.textContent = `~${built.sizeBytes} / 1008 B`;
       }
     }
@@ -3613,17 +4152,55 @@
       renderSlides();
       updateSlotStrip();
       onNfcKindChange();
+      updatePhotoSettingsSummary();
 
-      const dz = document.getElementById('dropzone');
-      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
-      dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
-      dz.addEventListener('drop', e => {
-        e.preventDefault();
-        dz.classList.remove('dragover');
-        if (e.dataTransfer.files.length) handleImageUpload(e.dataTransfer.files[0]);
+      const bindDropTarget = (el) => {
+        if (!el) return;
+        el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('dragover'); });
+        el.addEventListener('dragleave', () => el.classList.remove('dragover'));
+        el.addEventListener('drop', e => {
+          e.preventDefault();
+          el.classList.remove('dragover');
+          if (e.dataTransfer.files.length) handleImageUpload(e.dataTransfer.files[0]);
+        });
+      };
+      bindDropTarget(document.getElementById('dropzone'));
+      bindDropTarget(document.getElementById('bezelDropTarget'));
+
+      const compareBtn = document.getElementById('compareOrigBtn');
+      const showCompareOrig = (e) => {
+        if (e) e.preventDefault();
+        if (!sourceImage || !preDitherImageData) return;
+        compareBtn.classList.add('active');
+        previewCtx.putImageData(preDitherImageData, 0, 0);
+      };
+      const restoreDithered = () => {
+        if (!compareBtn.classList.contains('active')) return;
+        compareBtn.classList.remove('active');
+        if (ditheredSnapshotData) previewCtx.putImageData(ditheredSnapshotData, 0, 0);
+      };
+      if (compareBtn) {
+        compareBtn.addEventListener('mousedown', showCompareOrig);
+        compareBtn.addEventListener('mouseup', restoreDithered);
+        compareBtn.addEventListener('mouseleave', restoreDithered);
+        compareBtn.addEventListener('blur', restoreDithered);
+        compareBtn.addEventListener('touchstart', showCompareOrig, { passive: false });
+        compareBtn.addEventListener('touchend', restoreDithered);
+        compareBtn.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') showCompareOrig(e); });
+        compareBtn.addEventListener('keyup', restoreDithered);
+      }
+
+      window.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          closeConfirmModal();
+          closeQrModal();
+        }
       });
 
       let drawing = false;
+      let panning = false;
+      let lastPanPos = null;
+
       function canvasPos(evt) {
         const rect = previewCanvas.getBoundingClientRect();
         const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
@@ -3635,33 +4212,70 @@
       }
       function startDraw(evt) {
         const col = document.getElementById('brushColor').value;
-        if (col === 'off') return;
-        drawing = true;
         const p = canvasPos(evt);
+        if (col === 'off') {
+          if (sourceImage) {
+            panning = true;
+            lastPanPos = p;
+            previewCanvas.style.cursor = 'grabbing';
+          }
+          return;
+        }
+        pushSketchUndo();
+        drawing = true;
+        const sz = parseInt(document.getElementById('brushSize').value, 10) || 2;
+        previewCtx.fillStyle = col;
+        previewCtx.beginPath();
+        previewCtx.arc(p.x, p.y, sz * 0.5, 0, Math.PI * 2);
+        previewCtx.fill();
         previewCtx.beginPath();
         previewCtx.moveTo(p.x, p.y);
       }
       function moveDraw(evt) {
+        if (panning && sourceImage && lastPanPos) {
+          const p = canvasPos(evt);
+          sourcePanX += p.x - lastPanPos.x;
+          sourcePanY += p.y - lastPanPos.y;
+          lastPanPos = p;
+          reprocessSourceImage();
+          return;
+        }
         if (!drawing) return;
         const col = document.getElementById('brushColor').value;
         const p = canvasPos(evt);
         previewCtx.strokeStyle = col;
         previewCtx.lineWidth = parseInt(document.getElementById('brushSize').value, 10);
         previewCtx.lineCap = 'round';
+        previewCtx.lineJoin = 'round';
         previewCtx.lineTo(p.x, p.y);
         previewCtx.stroke();
       }
       function endDraw() {
+        if (panning) {
+          panning = false;
+          lastPanPos = null;
+          updateCanvasCursor();
+        }
         if (drawing) {
           drawing = false;
+          if (sourceImage) ditheredSnapshotData = previewCtx.getImageData(0, 0, EPD_W, EPD_H);
           updatePixelStats();
         }
       }
       previewCanvas.addEventListener('mousedown', startDraw);
       previewCanvas.addEventListener('mousemove', moveDraw);
       window.addEventListener('mouseup', endDraw);
-      previewCanvas.addEventListener('touchstart', e => { startDraw(e); if (drawing) e.preventDefault(); }, { passive: false });
-      previewCanvas.addEventListener('touchmove', e => { moveDraw(e); if (drawing) e.preventDefault(); }, { passive: false });
+      previewCanvas.addEventListener('wheel', e => {
+        if (!sourceImage) return;
+        e.preventDefault();
+        const zoomEl = document.getElementById('zoomRange');
+        const cur = parseInt(zoomEl.value, 10) || 100;
+        const delta = e.deltaY < 0 ? 12 : -12;
+        zoomEl.value = Math.max(100, Math.min(300, cur + delta));
+        onAdjustmentChange();
+      }, { passive: false });
+      previewCanvas.addEventListener('touchstart', e => { startDraw(e); if (drawing || panning) e.preventDefault(); }, { passive: false });
+      previewCanvas.addEventListener('touchmove', e => { moveDraw(e); if (drawing || panning) e.preventDefault(); }, { passive: false });
       window.addEventListener('touchend', endDraw);
 
       setInterval(() => {

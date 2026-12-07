@@ -45,7 +45,8 @@ _attribute_ram_code_ uint16_t get_adc_reading(ADC_InputPchTypeDef p_ain, ADC_Inp
 
 	for (i = 0; i < 8; i++)
 	{
-		while (!adc_dat_buf[i])
+		u32 wait_t0 = clock_time();
+		while (!adc_dat_buf[i] && !clock_time_exceed(wait_t0, 50))
 			;
 		if (adc_dat_buf[i] & BIT(13))
 		{

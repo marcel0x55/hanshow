@@ -71,6 +71,7 @@ bool nfc_write_bytes(uint16_t offset, const uint8_t *data, uint16_t len)
         sleep_us(200);
         i2c_write_reg16(NFC_I2C_ADDR, cur_addr, data + pos, chunk);
         gpio_write(NFC_CS, 1);
+        wd_clear();
         sleep_us(5000); // EEPROM internal write cycle
 
         pos += chunk;
@@ -94,6 +95,7 @@ bool nfc_read_bytes(uint16_t offset, uint8_t *data, uint16_t len)
         sleep_us(200);
         i2c_read_reg16(NFC_I2C_ADDR, (uint16_t)(offset + pos), data + pos, chunk);
         gpio_write(NFC_CS, 1);
+        wd_clear();
 
         pos += chunk;
     }
@@ -252,6 +254,15 @@ uint8_t nfc_is_debouncing(void)
 
 void nfc_poll_irq(uint32_t now_sec)
 {
+    if (nfc_boot_guard_sec > now_sec && (nfc_boot_guard_sec - now_sec) > 5u)
+    {
+        nfc_boot_guard_sec = now_sec + 3u;
+    }
+    if (now_sec < nfc_last_tap_sec)
+    {
+        nfc_last_tap_sec = 0;
+    }
+
     // Wait until post-boot settle window passes before arming NFC field detect
     if (now_sec < nfc_boot_guard_sec)
     {

@@ -24,8 +24,23 @@
  *         
  *******************************************************************************************************/
 #include "clock.h"
+#include "timer.h"
 #include "i2c.h"
 #include "gpio.h"
+
+static int i2c_wait_idle(void)
+{
+	unsigned int t0 = clock_time();
+	while (reg_i2c_status & FLD_I2C_CMD_BUSY)
+	{
+		if (clock_time_exceed(t0, 5000))
+		{
+			reg_i2c_ctrl = FLD_I2C_CMD_STOP;
+			return 0;
+		}
+	}
+	return 1;
+}
 
 /**
  * @brief      This function selects a pin port for I2C interface.
@@ -162,15 +177,15 @@ void i2c_write_byte(unsigned int Addr, unsigned int AddrLen, unsigned char Data)
         //lanuch start /id/04/05/06    start
 		reg_i2c_ctrl = (FLD_I2C_CMD_ID | FLD_I2C_CMD_ADDR | FLD_I2C_CMD_DO | FLD_I2C_CMD_DI | FLD_I2C_CMD_START);
 	}
-    while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+    if (!i2c_wait_idle()) return;
 
     //write data
     reg_i2c_di = Data;
     reg_i2c_ctrl = FLD_I2C_CMD_DI; //launch data read cycle
-    while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+    if (!i2c_wait_idle()) return;
     //stop
     reg_i2c_ctrl = FLD_I2C_CMD_STOP; //launch stop cycle
-    while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+    i2c_wait_idle();
 }
 /**
  * @brief      This function serves to read one byte from the slave device at the specified address
@@ -212,22 +227,22 @@ unsigned char i2c_read_byte(unsigned int Addr, unsigned int AddrLen)
 		//lanuch start /id/04/05/06    start
 		reg_i2c_ctrl = (FLD_I2C_CMD_ID | FLD_I2C_CMD_ADDR | FLD_I2C_CMD_DO | FLD_I2C_CMD_DI | FLD_I2C_CMD_START);
 	}
-	while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+	if (!i2c_wait_idle()) return ret;
 
 	//start + id(Read)
 	reg_i2c_id	 |= FLD_I2C_WRITE_READ_BIT;  //SlaveID & 0xfe,.i.e write data. Read:High  Write:Low
 	reg_i2c_ctrl = (FLD_I2C_CMD_ID | FLD_I2C_CMD_START);
-	while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+	if (!i2c_wait_idle()) return ret;
 
 
     //read data
     reg_i2c_ctrl = (FLD_I2C_CMD_DI | FLD_I2C_CMD_READ_ID | FLD_I2C_CMD_ACK);
-    while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+    if (!i2c_wait_idle()) return ret;
     ret = reg_i2c_di;
 
 	//stop
 	reg_i2c_ctrl = FLD_I2C_CMD_STOP; //launch stop cycle
-	while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+	i2c_wait_idle();
 
     return ret;
 }
@@ -241,6 +256,9 @@ unsigned char i2c_read_byte(unsigned int Addr, unsigned int AddrLen)
  */
 void i2c_write_series(unsigned int Addr, unsigned int AddrLen, unsigned char * dataBuf, int dataLen)
 {
+	if (dataLen < 0 || (dataLen > 0 && !dataBuf))
+		return;
+
 	reg_i2c_id	 &= (~FLD_I2C_WRITE_READ_BIT); //SlaveID & 0xfe,.i.e write data. R:High  W:Low
 
 	if(AddrLen == 0){  //telink 82xx slave mapping mode no need send any address
@@ -271,18 +289,18 @@ void i2c_write_series(unsigned int Addr, unsigned int AddrLen, unsigned char * d
         //lanuch start /id/04/05/06    start
 		reg_i2c_ctrl = (FLD_I2C_CMD_ID | FLD_I2C_CMD_ADDR | FLD_I2C_CMD_DO | FLD_I2C_CMD_DI | FLD_I2C_CMD_START);
 	}
-    while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+    if (!i2c_wait_idle()) return;
 
 	//write data
-	unsigned int buff_index = 0;
+	int buff_index = 0;
 	for(buff_index=0;buff_index<dataLen;buff_index++){
 		reg_i2c_di = dataBuf[buff_index];
 		reg_i2c_ctrl = FLD_I2C_CMD_DI; //launch data read cycle
-		while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+		if (!i2c_wait_idle()) return;
 	}
     //stop
     reg_i2c_ctrl = FLD_I2C_CMD_STOP; //launch stop cycle
-    while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+    i2c_wait_idle();
 }
 
 /**
@@ -295,6 +313,8 @@ void i2c_write_series(unsigned int Addr, unsigned int AddrLen, unsigned char * d
  */
 void i2c_read_series(unsigned int Addr, unsigned int AddrLen, unsigned char * dataBuf, int dataLen)
 {
+	if (dataLen <= 0 || !dataBuf)
+		return;
 
 	reg_i2c_id	 &= (~FLD_I2C_WRITE_READ_BIT); //SlaveID & 0xfe,.i.e write data. R:High  W:Low
 	if(AddrLen == 0){
@@ -323,12 +343,12 @@ void i2c_read_series(unsigned int Addr, unsigned int AddrLen, unsigned char * da
 		//lanuch start /id/04/05/06    start
 		reg_i2c_ctrl = (FLD_I2C_CMD_ID | FLD_I2C_CMD_ADDR | FLD_I2C_CMD_DO | FLD_I2C_CMD_DI | FLD_I2C_CMD_START);
 	}
-	while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+	if (!i2c_wait_idle()) return;
 
 	//start + id(Read)
 	reg_i2c_id	 |= FLD_I2C_WRITE_READ_BIT;  //SlaveID & 0xfe,.i.e write data. Read:High  Write:Low
 	reg_i2c_ctrl = (FLD_I2C_CMD_ID | FLD_I2C_CMD_START);
-	while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+	if (!i2c_wait_idle()) return;
 	
 	//read data
 	unsigned int bufIndex = 0;
@@ -337,19 +357,19 @@ void i2c_read_series(unsigned int Addr, unsigned int AddrLen, unsigned char * da
 	//if not the last byte master read slave, master wACK to slave
 	while(dataLen){  //
 		reg_i2c_ctrl = (FLD_I2C_CMD_DI | FLD_I2C_CMD_READ_ID);
-		while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+		if (!i2c_wait_idle()) return;
 		dataBuf[bufIndex] = reg_i2c_di;
 		bufIndex++;
 		dataLen--;
 	}
 	//when the last byte, master will ACK to slave
 	reg_i2c_ctrl = (FLD_I2C_CMD_DI | FLD_I2C_CMD_READ_ID | FLD_I2C_CMD_ACK);
-	while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+	if (!i2c_wait_idle()) return;
 	dataBuf[bufIndex] = reg_i2c_di;
 
 	//termiante
 	reg_i2c_ctrl = FLD_I2C_CMD_STOP; //launch stop cycle
-	while(reg_i2c_status & FLD_I2C_CMD_BUSY	);
+	i2c_wait_idle();
 }
 
 

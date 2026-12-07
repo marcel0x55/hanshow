@@ -53,13 +53,13 @@ typedef struct {
     uint8_t  env_profile;
     uint8_t  playdate_active;
     uint8_t  playdate_friend_stage;
-    uint8_t  last_unique_devices;
+    uint16_t last_unique_devices;
     uint8_t  crowd_limit;
     uint8_t  overcrowded;
-    uint8_t  brand_apple;
-    uint8_t  brand_samsung;
-    uint8_t  brand_google;
-    uint8_t  brand_other;
+    uint16_t brand_apple;
+    uint16_t brand_samsung;
+    uint16_t brand_google;
+    uint16_t brand_other;
     uint8_t  tracker_count;
     uint8_t  tracker_types;
     uint8_t  tracker_stalking;
@@ -74,14 +74,14 @@ static RAM uint8_t has_drawn_once = 0;
 static RAM uint8_t has_prev_view = 0;
 static RAM tamagotchi_view_t prev_view;
 static RAM uint8_t last_drawn_min = 100;
-static RAM uint8_t last_rf_devs_drawn = 0xFF;
+static RAM uint16_t last_rf_devs_drawn = 0xFFFF;
 static RAM uint8_t anim_frame = 0;
 static RAM uint16_t partial_updates_since_full = 0;
 
 RAM uint8_t epd_temperature_is_read = 0;
 RAM uint8_t epd_temperature = 0;
 static RAM uint32_t last_temp_sample_sec = 0;
-static RAM uint32_t epd_busy_start_sec = 0;
+static RAM uint32_t epd_busy_start_tick = 0;
 
 void epd_invalidate_partial_cache(void)
 {
@@ -158,12 +158,14 @@ _attribute_ram_code_ uint8_t EPD_read_temp(void)
     gpio_write(EPD_RESET, 1);
     WaitMs(10);
 
+    wd_clear();
     if (epd_model == 1)
         epd_temperature = EPD_BW_213_read_temp();
     else if (epd_model == 2)
         epd_temperature = EPD_BWR_213_read_temp();
     else if (epd_model == 4 || epd_model == 5)
         epd_temperature = EPD_BW_213_ice_read_temp();
+    wd_clear();
 
     EPD_POWER_OFF();
 
@@ -195,6 +197,22 @@ _attribute_ram_code_ void EPD_Display(unsigned char *image, unsigned char *red_i
     if (!epd_model)
         EPD_detect_model();
 
+    if (epd_update_state == 1)
+    {
+        uint32_t wait_t0 = clock_time();
+        if (epd_model == 1)
+        {
+            while (EPD_IS_BUSY() && !clock_time_exceed(wait_t0, 3000u * 1000u))
+                ;
+        }
+        else
+        {
+            while (!EPD_IS_BUSY() && !clock_time_exceed(wait_t0, 3000u * 1000u))
+                ;
+        }
+        epd_set_sleep();
+    }
+
     EPD_init();
     EPD_POWER_ON();
     WaitMs(5);
@@ -203,6 +221,7 @@ _attribute_ram_code_ void EPD_Display(unsigned char *image, unsigned char *red_i
     gpio_write(EPD_RESET, 1);
     WaitMs(10);
 
+    wd_clear();
     if (epd_model == 1)
         epd_temperature = EPD_BW_213_Display(image, size, full_or_partial);
     else if (epd_model == 2)
@@ -211,10 +230,11 @@ _attribute_ram_code_ void EPD_Display(unsigned char *image, unsigned char *red_i
         epd_temperature = EPD_BW_213_ice_Display(image, size, full_or_partial);
     else if (epd_model == 5)
         epd_temperature = EPD_BWR_296_Display_BWR(image, red_image, size, full_or_partial);
+    wd_clear();
 
     epd_temperature_is_read = 1;
     last_temp_sample_sec = get_unix_time();
-    epd_busy_start_sec = last_temp_sample_sec;
+    epd_busy_start_tick = clock_time();
     epd_update_state = 1;
 }
 
@@ -242,8 +262,7 @@ _attribute_ram_code_ uint8_t epd_state_handler(void)
         break;
     case 1:
     {
-        uint32_t now_sec = get_unix_time();
-        uint8_t timed_out = (now_sec >= epd_busy_start_sec && (now_sec - epd_busy_start_sec) >= 25u) ? 1 : 0;
+        uint8_t timed_out = clock_time_exceed(epd_busy_start_tick, 25u * 1000u * 1000u) ? 1 : 0;
         if (epd_model == 1)
         {
             if (!EPD_IS_BUSY() || timed_out)
@@ -293,14 +312,19 @@ void FixBufferRed(uint8_t *pSrc, uint8_t *pDst, uint16_t width, uint16_t height)
 void TIFFDraw(TIFFDRAW *pDraw)
 {
     uint8_t uc = 0, ucSrcMask, ucDstMask, *s, *d;
-    int x, y;
+    int x, y, max_x;
+
+    if (!pDraw || !pDraw->pPixels || pDraw->y < 0 || pDraw->y >= 122 || pDraw->y >= epd_height || pDraw->iWidth <= 0)
+        return;
 
     s = pDraw->pPixels;
     y = pDraw->y;
     d = &epd_buffer[(249 * 16) + (y / 8)];
     ucDstMask = 0x80 >> (y & 7);
     ucSrcMask = 0;
-    for (x = 0; x < pDraw->iWidth; x++)
+    int cap_w = (epd_width < 250) ? epd_width : 250;
+    max_x = (pDraw->iWidth > cap_w) ? cap_w : pDraw->iWidth;
+    for (x = 0; x < max_x; x++)
     {
         if (ucSrcMask == 0)
         {
@@ -317,12 +341,21 @@ void TIFFDraw(TIFFDRAW *pDraw)
 
 void epd_display_tiff(uint8_t *pData, int iSize)
 {
+    if (!pData || iSize <= 0)
+        return;
     epd_invalidate_partial_cache();
-    epd_clear();
-    TIFF_openRAW(&tiff, 250, 122, BITDIR_MSB_FIRST, pData, iSize, TIFFDraw);
-    TIFF_setDrawParameters(&tiff, 65536, TIFF_PIXEL_1BPP, 0, 0, 250, 122, NULL);
-    TIFF_decode(&tiff);
-    TIFF_close(&tiff);
+    if (pData == epd_buffer && iSize <= epd_buffer_size)
+    {
+        memcpy(epd_red_buffer, epd_buffer, (unsigned int)iSize);
+        pData = epd_red_buffer;
+    }
+    memset(epd_buffer, 0xFF, epd_buffer_size);
+    if (TIFF_openRAW(&tiff, 250, 122, BITDIR_MSB_FIRST, pData, iSize, TIFFDraw))
+    {
+        TIFF_setDrawParameters(&tiff, 65536, TIFF_PIXEL_1BPP, 0, 0, 250, 122, NULL);
+        TIFF_decode(&tiff);
+        TIFF_close(&tiff);
+    }
     EPD_Display(epd_buffer, NULL, epd_buffer_size, 1);
 }
 
@@ -1581,6 +1614,12 @@ static void render_tamagotchi_bw(const tamagotchi_view_t *v, uint8_t *out_bw)
     sprintf(line_buf, "AP:%u SM:%u GG:%u OT:%u",
             (unsigned)v->brand_apple, (unsigned)v->brand_samsung,
             (unsigned)v->brand_google, (unsigned)v->brand_other);
+    if (strlen(line_buf) > 23)
+    {
+        sprintf(line_buf, "A:%u S:%u G:%u O:%u",
+                (unsigned)v->brand_apple, (unsigned)v->brand_samsung,
+                (unsigned)v->brand_google, (unsigned)v->brand_other);
+    }
     obdWriteString(&obd, 0, 105, 10, line_buf, FONT_6x8, 0, 0);
 
     obdDrawLine(&obd, 103, 91, 247, 91, 1, 0);

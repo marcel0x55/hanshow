@@ -37,6 +37,26 @@ static uint8_t clamp_u8(int16_t v)
     return (uint8_t)v;
 }
 
+static void sanitize_pet_name(void)
+{
+    uint8_t has_visible = 0;
+    pet_state.name[sizeof(pet_state.name) - 1] = '\0';
+    for (uint8_t i = 0; i < sizeof(pet_state.name) - 1; i++) {
+        uint8_t ch = (uint8_t)pet_state.name[i];
+        if (ch == '\0') {
+            break;
+        }
+        if (ch < 32 || ch > 126) {
+            pet_state.name[i] = ' ';
+        } else if (ch > 32) {
+            has_visible = 1;
+        }
+    }
+    if (!has_visible) {
+        memcpy(pet_state.name, "MOCHI", 6);
+    }
+}
+
 void pet_reset(void)
 {
     memset(&pet_state, 0, sizeof(pet_state));
@@ -101,6 +121,7 @@ void pet_init(void)
     if (pet_state.trusted_count > RF_MAX_TRUSTED_TRACKERS) {
         pet_state.trusted_count = 0;
     }
+    sanitize_pet_name();
 
     rf_scanner_set_crowd_limit(pet_state.crowd_limit);
     rf_scanner_load_trusted(pet_state.trusted_macs, pet_state.trusted_count);
@@ -197,19 +218,20 @@ void pet_tick_30s(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint16_t batt_m
     }
 
     const rf_scan_stats_t *rf = rf_scanner_get_stats();
-    uint8_t rf_devs = rf->last_unique_devices;
+    uint16_t rf_devs = rf->last_unique_devices;
 
     if (rf->overcrowded) {
-        uint8_t excess = (rf_devs > rf->crowd_limit) ? (rf_devs - rf->crowd_limit) : 1;
-        pet_state.stress = clamp_u8((int16_t)pet_state.stress + 4 + excess * 2);
+        uint16_t excess = (rf_devs > rf->crowd_limit) ? (rf_devs - rf->crowd_limit) : 1;
+        if (excess > 15u) excess = 15u;
+        pet_state.stress = clamp_u8((int16_t)pet_state.stress + 4 + (int16_t)(excess * 2u));
         pet_state.happiness = clamp_u8((int16_t)pet_state.happiness - 2);
         pet_state.energy = clamp_u8((int16_t)pet_state.energy - 1);
         pet_runtime.just_ate = 0;
     } else if (rf_devs > 0) {
-        uint8_t feed_amt = 1 + (rf_devs / 3);
-        if (feed_amt > 4) feed_amt = 4;
+        uint16_t feed_amt = 1u + (rf_devs / 3u);
+        if (feed_amt > 4u) feed_amt = 4u;
         uint8_t was_hungry = (pet_state.hunger < 92) ? 1 : 0;
-        pet_state.hunger = clamp_u8((int16_t)pet_state.hunger + feed_amt);
+        pet_state.hunger = clamp_u8((int16_t)pet_state.hunger + (int16_t)feed_amt);
         pet_state.stress = clamp_u8((int16_t)pet_state.stress - 5);
         pet_state.xp += 1 + (rf_devs >= 3 ? 1 : 0);
         pet_state.total_rf_meals++;
@@ -392,6 +414,7 @@ void pet_set_name(const char *name, uint8_t len)
     if (len > 10) len = 10;
     memset(pet_state.name, 0, sizeof(pet_state.name));
     memcpy(pet_state.name, name, len);
+    sanitize_pet_name();
     pet_save_to_flash();
     if (pet_runtime.display_mode == DISPLAY_MODE_TAMAGOTCHI) {
         pet_runtime.need_display_refresh = 1;
@@ -485,11 +508,13 @@ bool pet_save_photo_slot(uint8_t slot, const uint8_t *bw_buf, const uint8_t *red
     for (uint32_t off = 0; off < epd_buffer_size; off += 256) {
         uint32_t chunk = (epd_buffer_size - off > 256) ? 256 : (epd_buffer_size - off);
         flash_write_page(base + off, chunk, (uint8_t *)(bw_buf + off));
+        wd_clear();
     }
     if (red_buf) {
         for (uint32_t off = 0; off < epd_buffer_size; off += 256) {
             uint32_t chunk = (epd_buffer_size - off > 256) ? 256 : (epd_buffer_size - off);
             flash_write_page(base + 0x1000 + off, chunk, (uint8_t *)(red_buf + off));
+            wd_clear();
         }
     }
     return true;
@@ -503,6 +528,7 @@ bool pet_load_photo_slot(uint8_t slot, uint8_t *bw_buf, uint8_t *red_buf)
     if (red_buf) {
         flash_read_page(base + 0x1000, epd_buffer_size, red_buf);
     }
+    wd_clear();
     return true;
 }
 
@@ -589,7 +615,7 @@ uint8_t pet_pack_telemetry(uint8_t *out20, uint32_t now_sec)
     out20[7] = pet_state.stress;
     out20[8] = (uint8_t)pet_runtime.last_temp_c;
     out20[9] = pet_runtime.last_batt_pct;
-    out20[10] = rf->last_unique_devices;
+    out20[10] = (rf->last_unique_devices > 255u) ? 255u : (uint8_t)rf->last_unique_devices;
     out20[11] = rf->overcrowded;
     out20[12] = rf_scanner_has_tracker_alert(now_sec) ? rf->tracker_count : 0;
     out20[13] = rf->tracker_types;
@@ -607,10 +633,10 @@ uint8_t pet_pack_extended_telemetry(uint8_t *out20, uint32_t now_sec)
     (void)now_sec;
     const rf_scan_stats_t *rf = rf_scanner_get_stats();
     out20[0] = 0xC9;
-    out20[1] = rf->brand_apple;
-    out20[2] = rf->brand_samsung;
-    out20[3] = rf->brand_google;
-    out20[4] = rf->brand_other;
+    out20[1] = (rf->brand_apple > 255u) ? 255u : (uint8_t)rf->brand_apple;
+    out20[2] = (rf->brand_samsung > 255u) ? 255u : (uint8_t)rf->brand_samsung;
+    out20[3] = (rf->brand_google > 255u) ? 255u : (uint8_t)rf->brand_google;
+    out20[4] = (rf->brand_other > 255u) ? 255u : (uint8_t)rf->brand_other;
     out20[5] = rf->crowd_limit;
     out20[6] = pet_state.refresh_interval_min;
     out20[7] = pet_state.led_mode;

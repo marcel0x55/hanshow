@@ -69,7 +69,10 @@ _attribute_ram_code_ int custom_otaWrite(void *p)
 		break;
 	case 2: // write up to 256B page to staging flash bank
 		crc_out = 0;
-		if (address >= OTA_BANK_START && address < (OTA_BANK_START + OTA_MAX_SIZE) && ram_position > 0)
+		if (address >= OTA_BANK_START &&
+			ram_position > 0 &&
+			ram_position <= sizeof(ramd_to_flash_temp_buffer) &&
+			address + ram_position <= (OTA_BANK_START + OTA_MAX_SIZE))
 		{
 			flash_write_page(address, ram_position, ramd_to_flash_temp_buffer);
 		}
@@ -85,8 +88,11 @@ _attribute_ram_code_ int custom_otaWrite(void *p)
 		break;
 	case 4: // read real flash to verify
 		crc_out = 0;
-		flash_read_page(address, sizeof(out_buffer), out_buffer);
-		bls_att_pushNotifyData(OTA_CMD_OUT_DP_H, out_buffer, sizeof(out_buffer));
+		if (address <= (0x80000u - sizeof(out_buffer)))
+		{
+			flash_read_page(address, sizeof(out_buffer), out_buffer);
+			bls_att_pushNotifyData(OTA_CMD_OUT_DP_H, out_buffer, sizeof(out_buffer));
+		}
 		break;
 	case 5: // read staging RAM buffer to verify
 		crc_out = 0;
@@ -129,6 +135,7 @@ _attribute_ram_code_ int custom_otaWrite(void *p)
 _attribute_ram_code_ int write_ota_firmware_to_flash(void)
 {
 	irq_disable();
+	wd_stop();
 	uint32_t address = 0;
 	while (address < OTA_MAX_SIZE)
 	{

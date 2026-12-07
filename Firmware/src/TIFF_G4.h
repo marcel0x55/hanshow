@@ -31,12 +31,12 @@
 //
 
 /* Defines and variables */
-#define MAX_BUFFERED_PIXELS 1024
-#define FILE_BUF_SIZE 2048
-#define MAX_IMAGE_WIDTH 2600
+#define MAX_BUFFERED_PIXELS 128
+#define FILE_BUF_SIZE 512
+#define MAX_IMAGE_WIDTH 304
 #define FILE_HIGHWATER ((FILE_BUF_SIZE * 3) >> 2)
 #define TIFF_TAG_SIZE 12
-#define MAX_TIFF_TAGS 128
+#define MAX_TIFF_TAGS 32
 #define BITDIR_MSB_FIRST     1
 #define BITDIR_LSB_FIRST     2
 

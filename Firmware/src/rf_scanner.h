@@ -3,8 +3,9 @@
 #include <stdint.h>
 #include "tl_common.h"
 
-#define RF_MAX_TRACKED_MACS     40
-#define RF_KNOWN_HISTORY_SIZE   64
+#define RF_MAC_TABLE_SIZE       512
+#define RF_PREV_HASH_CAP        256
+#define RF_KNOWN_HISTORY_SIZE   96
 #define RF_MAX_TRACKER_DEVICES  8
 #define RF_MAX_PERSIST_TRACKERS 12
 #define RF_MAX_TRUSTED_TRACKERS 4
@@ -42,8 +43,8 @@ typedef enum {
 
 typedef struct {
     uint8_t  scanning_active;
-    uint8_t  unique_devices;
-    uint8_t  last_unique_devices;
+    uint16_t unique_devices;
+    uint16_t last_unique_devices;
     uint16_t packet_count;
     int8_t   avg_rssi;
     int8_t   peak_rssi;
@@ -54,10 +55,10 @@ typedef struct {
     int8_t   tracker_best_rssi;
     uint8_t  tracker_stalking;      // Count of trackers persistently following (>=10m & >=8 windows) regardless of owner bit
     uint8_t  persist_monitored;     // Count of nearby candidate trackers currently tracked across windows
-    uint8_t  brand_apple;
-    uint8_t  brand_samsung;
-    uint8_t  brand_google;
-    uint8_t  brand_other;
+    uint16_t brand_apple;
+    uint16_t brand_samsung;
+    uint16_t brand_google;
+    uint16_t brand_other;
     uint8_t  env_profile;           // env_profile_t (stabilized with EMA + 2-window hysteresis)
     uint8_t  repeat_pct;            // % of devices seen again from the previous scan window
     uint8_t  playdate_active;       // 1 while another E-Ink Cat tag was spotted within RF_PLAYDATE_TTL_SEC

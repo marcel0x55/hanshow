@@ -29,11 +29,12 @@ _attribute_ram_code_ void puts(const char* str)
 {
 	while (*str != '\0')
 	{
+		uint16_t guard = 1000;
 		uart_ndma_send_byte(*str);
-		while (uart_tx_is_busy())
+		while (uart_tx_is_busy() && guard--)
 		{
 			sleep_us(10);
-		};
+		}
 		str++;
 	}
 }

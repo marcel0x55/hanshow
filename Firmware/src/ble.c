@@ -72,6 +72,7 @@ RAM uint8_t air_tag_adv_data[31] = {
 };
 
 RAM uint8_t AIR_TAG_OPEN = 0;
+static uint8_t scan_module_ready = 0;
 
 _attribute_ram_code_ int ble_hci_event_handler(u32 h, u8 *para, int n)
 {
@@ -80,12 +81,21 @@ _attribute_ram_code_ int ble_hci_event_handler(u32 h, u8 *para, int n)
 		if (para && n >= 12 && para[0] == HCI_SUB_EVT_LE_ADVERTISING_REPORT)
 		{
 			event_adv_report_t *pa = (event_adv_report_t *)para;
+			uint8_t adv_len = pa->len;
 			int8_t rssi = -80;
-			if ((11 + pa->len) < n)
+			if ((11 + adv_len) < n)
 			{
-				rssi = (int8_t)pa->data[pa->len];
+				rssi = (int8_t)pa->data[adv_len];
 			}
-			rf_scanner_on_adv_report(pa->mac, pa->adr_type, pa->event_type, pa->data, pa->len, rssi);
+			if (adv_len > 31 || (11 + (int)adv_len) > n)
+			{
+				adv_len = (n > 11) ? (uint8_t)(n - 11) : 0;
+				if (adv_len > 31)
+				{
+					adv_len = 31;
+				}
+			}
+			rf_scanner_on_adv_report(pa->mac, pa->adr_type, pa->event_type, pa->data, adv_len, rssi);
 		}
 	}
 	return 0;
@@ -97,11 +107,12 @@ _attribute_ram_code_ void ble_init_deepRetn(void)
 	blc_ll_initScanning_module(mac_public);
 	blc_hci_le_setEventMask_cmd(HCI_LE_EVT_MASK_ADVERTISING_REPORT);
 	blc_hci_registerControllerEventHandler(ble_hci_event_handler);
+	scan_module_ready = 1;
 }
 
 _attribute_ram_code_ void ble_ensure_scan_ready(void)
 {
-	if (!blc_ll_procScanPktCb || !blc_ll_procScanDatCb || !blc_hci_event_handler)
+	if (!scan_module_ready || !blc_ll_procScanPktCb || !blc_ll_procScanDatCb)
 	{
 		ble_init_deepRetn();
 	}
@@ -222,6 +233,7 @@ void init_ble(void)
 	////// Passive Scanner / HCI Events //////////
 	blc_hci_le_setEventMask_cmd(HCI_LE_EVT_MASK_ADVERTISING_REPORT);
 	blc_hci_registerControllerEventHandler(ble_hci_event_handler);
+	scan_module_ready = 1;
 
 	////// USER application initialization //////////
 	bls_ll_setScanRspData((uint8_t *)ble_name, sizeof(ble_name));
