@@ -82,6 +82,8 @@ RAM uint8_t epd_temperature_is_read = 0;
 RAM uint8_t epd_temperature = 0;
 static RAM uint32_t last_temp_sample_sec = 0;
 static RAM uint32_t epd_busy_start_tick = 0;
+static RAM uint32_t epd_idle_confirm_tick = 0;
+static RAM uint8_t epd_idle_confirming = 0;
 
 void epd_invalidate_partial_cache(void)
 {
@@ -235,6 +237,8 @@ _attribute_ram_code_ void EPD_Display(unsigned char *image, unsigned char *red_i
     epd_temperature_is_read = 1;
     last_temp_sample_sec = get_unix_time();
     epd_busy_start_tick = clock_time();
+    epd_idle_confirm_tick = 0;
+    epd_idle_confirming = 0;
     epd_update_state = 1;
 }
 
@@ -251,6 +255,7 @@ _attribute_ram_code_ void epd_set_sleep(void)
         EPD_BW_213_ice_set_sleep();
 
     EPD_POWER_OFF();
+    epd_idle_confirming = 0;
     epd_update_state = 0;
 }
 
@@ -263,15 +268,26 @@ _attribute_ram_code_ uint8_t epd_state_handler(void)
     case 1:
     {
         uint8_t timed_out = clock_time_exceed(epd_busy_start_tick, 25u * 1000u * 1000u) ? 1 : 0;
-        if (epd_model == 1)
+        uint8_t is_idle = (epd_model == 1) ? (!EPD_IS_BUSY() ? 1 : 0) : (EPD_IS_BUSY() ? 1 : 0);
+        if (timed_out)
         {
-            if (!EPD_IS_BUSY() || timed_out)
+            epd_set_sleep();
+        }
+        else if (is_idle && clock_time_exceed(epd_busy_start_tick, 100u * 1000u))
+        {
+            if (!epd_idle_confirming)
+            {
+                epd_idle_confirming = 1;
+                epd_idle_confirm_tick = clock_time();
+            }
+            else if (clock_time_exceed(epd_idle_confirm_tick, 5u * 1000u))
+            {
                 epd_set_sleep();
+            }
         }
         else
         {
-            if (EPD_IS_BUSY() || timed_out)
-                epd_set_sleep();
+            epd_idle_confirming = 0;
         }
         break;
     }

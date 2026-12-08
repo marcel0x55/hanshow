@@ -23,7 +23,6 @@ RAM uint16_t battery_mv;
 RAM int16_t temperature;
 
 static RAM uint32_t last_1s_sec = 0;
-static RAM uint8_t epd_wakeup_armed = 0;
 
 extern uint8_t AIR_TAG_OPEN;
 extern settings_struct settings;
@@ -187,38 +186,18 @@ _attribute_ram_code_ void main_loop(void)
         epd_update(cur_time, battery_mv, temperature);
     }
 
-    if (epd_state_handler())
+    if (epd_state_handler() || rf_scanner_get_stats()->scanning_active || (tamagotchi_active && nfc_is_debouncing()))
     {
-        // Suspend CPU (~250uA vs 4.5mA) while retaining EPD GPIO power/reset pins until EPD_BUSY signals idle
-        if (!epd_wakeup_armed)
-        {
-            uint8_t busy_done_level = (epd_get_model() == 1) ? Level_High : Level_Low;
-            cpu_set_gpio_wakeup(EPD_BUSY, busy_done_level, 1);
-            epd_wakeup_armed = 1;
-        }
-        bls_pm_setWakeupSource(PM_WAKEUP_PAD);
+        // Keep MCU active during EPD waveform drive, RF scan window, or 15ms NFC debounce
+        bls_pm_setSuspendMask(SUSPEND_DISABLE);
+    }
+    else if (transfer_busy)
+    {
         bls_pm_setSuspendMask(SUSPEND_ADV | SUSPEND_CONN);
     }
     else
     {
-        if (epd_wakeup_armed)
-        {
-            cpu_set_gpio_wakeup(EPD_BUSY, Level_Low, 0);
-            bls_pm_setWakeupSource(0);
-            epd_wakeup_armed = 0;
-        }
-        if (transfer_busy)
-        {
-            bls_pm_setSuspendMask(SUSPEND_ADV | SUSPEND_CONN);
-        }
-        else if (rf_scanner_get_stats()->scanning_active || (tamagotchi_active && nfc_is_debouncing()))
-        {
-            bls_pm_setSuspendMask(SUSPEND_DISABLE);
-        }
-        else
-        {
-            blt_pm_proc();
-        }
+        blt_pm_proc();
     }
     wd_clear();
 }
