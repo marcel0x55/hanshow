@@ -10,9 +10,11 @@ static RAM uint8_t epd_pullups_done = 0;
 
 _attribute_ram_code_ void EPD_init(void)
 {
+    gpio_write(EPD_RESET, 1);
     gpio_set_func(EPD_RESET, AS_GPIO);
     gpio_set_output_en(EPD_RESET, 1);
 
+    gpio_write(EPD_DC, 0);
     gpio_set_func(EPD_DC, AS_GPIO);
     gpio_set_output_en(EPD_DC, 1);
 
@@ -20,14 +22,18 @@ _attribute_ram_code_ void EPD_init(void)
     gpio_set_output_en(EPD_BUSY, 0);
     gpio_set_input_en(EPD_BUSY, 1);
 
+    gpio_write(EPD_CS, 1);
     gpio_set_func(EPD_CS, AS_GPIO);
     gpio_set_output_en(EPD_CS, 1);
 
+    gpio_write(EPD_CLK, 1);
     gpio_set_func(EPD_CLK, AS_GPIO);
     gpio_set_output_en(EPD_CLK, 1);
 
+    gpio_write(EPD_MOSI, 0);
     gpio_set_func(EPD_MOSI, AS_GPIO);
     gpio_set_output_en(EPD_MOSI, 1);
+    gpio_set_input_en(EPD_MOSI, 0);
 
     gpio_set_output_en(EPD_ENABLE, 0);
     gpio_set_input_en(EPD_ENABLE, 1);
@@ -71,7 +77,6 @@ _attribute_ram_code_ uint8_t EPD_SPI_read(void)
     unsigned char i;
     uint8_t value = 0;
 
-    gpio_shutdown(EPD_MOSI);
     gpio_set_output_en(EPD_MOSI, 0);
     gpio_set_input_en(EPD_MOSI, 1);
     gpio_write(EPD_CS, 0);

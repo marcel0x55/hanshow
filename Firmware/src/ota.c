@@ -26,6 +26,7 @@ static uint16_t compute_ota_stage_crc(void)
 		{
 			sum += ramd_to_flash_temp_buffer[c];
 		}
+		wd_clear();
 	}
 	return sum;
 }

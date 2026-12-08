@@ -17,6 +17,7 @@ static RAM uint8_t nfc_low_active = 0;
 static RAM uint32_t nfc_low_start_tick = 0;
 static RAM uint32_t nfc_boot_guard_sec = 0;
 static RAM uint32_t nfc_last_tap_sec = 0;
+static uint8_t nfc_tlv_buf[480];
 
 _attribute_ram_code_ void nfc_restore_gpio(void)
 {
@@ -123,7 +124,7 @@ bool nfc_write_ndef_uri(uint8_t uri_prefix_code, const char *uri, uint16_t uri_l
     if (uri_len > 450)
         uri_len = 450;
 
-    uint8_t tlv[480];
+    uint8_t *tlv = nfc_tlv_buf;
     uint16_t payload_len = (uint16_t)(1 + uri_len);
     uint16_t ndef_len;
     uint16_t tlv_idx = 0;
@@ -189,7 +190,7 @@ bool nfc_write_ndef_text(const char *text, uint16_t text_len)
     if (text_len > 440)
         text_len = 440;
 
-    uint8_t tlv[480];
+    uint8_t *tlv = nfc_tlv_buf;
     uint16_t payload_len = (uint16_t)(3 + text_len); // status(1) + "en"(2) + text
     uint16_t ndef_len;
     uint16_t tlv_idx = 0;
