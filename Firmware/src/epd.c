@@ -204,13 +204,17 @@ _attribute_ram_code_ void EPD_Display(unsigned char *image, unsigned char *red_i
         uint32_t wait_t0 = clock_time();
         if (epd_model == 1)
         {
-            while (EPD_IS_BUSY() && !clock_time_exceed(wait_t0, 3000u * 1000u))
-                ;
+            while (EPD_IS_BUSY() && !clock_time_exceed(wait_t0, 35000u * 1000u))
+            {
+                wd_clear();
+            }
         }
         else
         {
-            while (!EPD_IS_BUSY() && !clock_time_exceed(wait_t0, 3000u * 1000u))
-                ;
+            while (!EPD_IS_BUSY() && !clock_time_exceed(wait_t0, 35000u * 1000u))
+            {
+                wd_clear();
+            }
         }
         epd_set_sleep();
     }
@@ -267,7 +271,7 @@ _attribute_ram_code_ uint8_t epd_state_handler(void)
         break;
     case 1:
     {
-        uint8_t timed_out = clock_time_exceed(epd_busy_start_tick, 25u * 1000u * 1000u) ? 1 : 0;
+        uint8_t timed_out = clock_time_exceed(epd_busy_start_tick, 45u * 1000u * 1000u) ? 1 : 0;
         uint8_t is_idle = (epd_model == 1) ? (!EPD_IS_BUSY() ? 1 : 0) : (EPD_IS_BUSY() ? 1 : 0);
         if (timed_out)
         {
@@ -366,6 +370,7 @@ void epd_display_tiff(uint8_t *pData, int iSize)
         pData = epd_red_buffer;
     }
     memset(epd_buffer, 0xFF, epd_buffer_size);
+    memset(epd_temp, 0x00, epd_buffer_size);
     if (TIFF_openRAW(&tiff, 250, 122, BITDIR_MSB_FIRST, pData, iSize, TIFFDraw))
     {
         TIFF_setDrawParameters(&tiff, 65536, TIFF_PIXEL_1BPP, 0, 0, 250, 122, NULL);
@@ -1833,6 +1838,13 @@ void epd_update(struct date_time _time, uint16_t battery_mv, int16_t temperature
     {
     case DISPLAY_MODE_PHOTO:
         epd_invalidate_partial_cache();
+        if (pet_runtime.force_full_refresh || epd_wait_update)
+        {
+            pet_runtime.need_display_refresh = 0;
+            pet_runtime.force_full_refresh = 0;
+            epd_wait_update = 0;
+            EPD_Display(epd_buffer, epd_temp, epd_buffer_size, 1);
+        }
         // Stay on uploaded photo until timer expires or manual return
         break;
 
@@ -1869,7 +1881,7 @@ void epd_update(struct date_time _time, uint16_t battery_mv, int16_t temperature
         uint8_t do_full = (!has_drawn_once ||
                            pet_runtime.force_full_refresh ||
                            epd_wait_update ||
-                           partial_updates_since_full >= 60u ||
+                           partial_updates_since_full >= 30u ||
                            (now_sec - last_full_refresh_sec) >= full_interval_sec) ? 1 : 0;
 
         uint8_t rf_changed = (rf->last_unique_devices != last_rf_devs_drawn) ? 1 : 0;

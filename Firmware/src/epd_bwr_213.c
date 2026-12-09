@@ -66,7 +66,7 @@ _attribute_ram_code_ uint8_t EPD_BWR_213_read_temp(void)
     // SW Reset
     EPD_WriteCmd(0x12);
 
-    EPD_CheckStatus_inverted(100);
+    EPD_CheckStatus_inverted(1000);
 
     // Set Analog Block control
     EPD_WriteCmd(0x74);
@@ -124,7 +124,7 @@ _attribute_ram_code_ uint8_t EPD_BWR_213_read_temp(void)
     // Master Activation
     EPD_WriteCmd(0x20);
 
-    EPD_CheckStatus_inverted(100);
+    EPD_CheckStatus_inverted(1000);
 
     // Temperature sensor read from register
     EPD_WriteCmd(0x1B);
@@ -148,7 +148,7 @@ _attribute_ram_code_ uint8_t EPD_BWR_213_Display(unsigned char *image, unsigned 
     // SW Reset
     EPD_WriteCmd(0x12);
 
-    EPD_CheckStatus_inverted(100);
+    EPD_CheckStatus_inverted(1000);
 
     // Set Analog Block control
     EPD_WriteCmd(0x74);
@@ -206,7 +206,7 @@ _attribute_ram_code_ uint8_t EPD_BWR_213_Display(unsigned char *image, unsigned 
     // Master Activation
     EPD_WriteCmd(0x20);
 
-    EPD_CheckStatus_inverted(100);
+    EPD_CheckStatus_inverted(1000);
 
     // Temperature sensor read from register
     EPD_WriteCmd(0x1B);
@@ -268,9 +268,9 @@ _attribute_ram_code_ uint8_t EPD_BWR_213_Display(unsigned char *image, unsigned 
         }
     }
     
-    // Display update control
+    // Display update control (0xF7 loads temp+OTP LUT for full BWR refresh; 0xC7 runs custom 0x32 partial LUT)
     EPD_WriteCmd(0x22);
-    EPD_WriteData(0xC7);
+    EPD_WriteData(full_or_partial ? 0xF7 : 0xC7);
     
     // Master Activation
     EPD_WriteCmd(0x20);
