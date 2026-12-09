@@ -82,9 +82,10 @@ _attribute_ram_code_ void main_loop(void)
 
     uint8_t send_pet_telem = 0;
 
+    nfc_poll_irq(now_sec);
+
     if (tamagotchi_active)
     {
-        nfc_poll_irq(now_sec);
         rf_scanner_tick(now_sec, ble_get_connected() ? 1 : 0, (transfer_busy || epd_busy) ? 1 : 0, (uint8_t)cur_time.tm_hour);
 
         if (rf_scanner_consume_playdate())
@@ -123,7 +124,7 @@ _attribute_ram_code_ void main_loop(void)
     }
     else
     {
-        // Power-save in Photo/Slideshow mode: keep only RTC time & phone BLE control
+        // Power-save in Photo/Slideshow mode: keep only RTC time, NFC responder & phone BLE control
         if (rf_scanner_get_stats()->scanning_active)
         {
             rf_scanner_stop_window(now_sec);
@@ -186,17 +187,19 @@ _attribute_ram_code_ void main_loop(void)
         epd_update(cur_time, battery_mv, temperature);
     }
 
-    if (epd_state_handler() || rf_scanner_get_stats()->scanning_active || (tamagotchi_active && nfc_is_debouncing()))
+    if (epd_state_handler() || rf_scanner_get_stats()->scanning_active || nfc_is_debouncing())
     {
-        // Keep MCU active during EPD waveform drive, RF scan window, or 15ms NFC debounce
+        // Keep MCU active during EPD waveform drive, RF scan window, or active NFC RF session
         bls_pm_setSuspendMask(SUSPEND_DISABLE);
     }
     else if (transfer_busy)
     {
+        bls_pm_setWakeupSource(nfc_can_pad_wakeup() ? PM_WAKEUP_PAD : 0);
         bls_pm_setSuspendMask(SUSPEND_ADV | SUSPEND_CONN);
     }
     else
     {
+        bls_pm_setWakeupSource(nfc_can_pad_wakeup() ? PM_WAKEUP_PAD : 0);
         blt_pm_proc();
     }
     wd_clear();
