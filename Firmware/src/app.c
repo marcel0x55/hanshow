@@ -23,6 +23,7 @@ RAM uint16_t battery_mv;
 RAM int16_t temperature;
 
 static RAM uint32_t last_1s_sec = 0;
+static RAM uint32_t last_batt_sample_sec = 0;
 
 extern uint8_t AIR_TAG_OPEN;
 extern settings_struct settings;
@@ -42,6 +43,7 @@ _attribute_ram_code_ void user_init_normal(void)
     temperature = (int8_t)EPD_read_temp();
     set_adv_data(temperature * 10, battery_level, battery_mv);
     last_1s_sec = get_unix_time();
+    last_batt_sample_sec = last_1s_sec;
     led_blink_pulse(LED_COLOR_GREEN, 3000);
     wd_set_interval_ms(15000, CLOCK_SYS_CLOCK_1MS);
     wd_clear();
@@ -51,7 +53,7 @@ _attribute_ram_code_ void user_init_normal(void)
 _attribute_ram_code_ void user_init_deepRetn(void)
 {
     blc_ll_initBasicMCU();
-    rf_set_power_level_index(RF_POWER_P3p01dBm);
+    rf_set_power_level_index(RF_POWER_P0p04dBm);
     blc_ll_recoverDeepRetention();
     nfc_restore_gpio();
     wd_set_interval_ms(15000, CLOCK_SYS_CLOCK_1MS);
@@ -93,7 +95,7 @@ _attribute_ram_code_ void main_loop(void)
             pet_action_playdate();
             if (pet_state.led_mode > 0 && !epd_busy)
             {
-                led_blink_pulse(LED_COLOR_MAGENTA, 25000);
+                led_blink_pulse(LED_COLOR_MAGENTA, 4000);
             }
         }
 
@@ -101,7 +103,7 @@ _attribute_ram_code_ void main_loop(void)
         {
             if (pet_state.led_mode > 0 && !epd_busy)
             {
-                led_blink_pulse(LED_COLOR_BLUE, 25000);
+                led_blink_pulse(LED_COLOR_BLUE, 4000);
             }
         }
 
@@ -134,18 +136,31 @@ _attribute_ram_code_ void main_loop(void)
     uint8_t flag = 0;
     if (time_reached_period(Timer_CH_1, 30))
     {
+        uint8_t conn = ble_get_connected() ? 1 : 0;
         if (tamagotchi_active)
         {
-            battery_mv = get_battery_mv();
-            battery_level = get_battery_level(battery_mv);
-
-            // Re-read SSD1680 temperature sensor only if >= 5 minutes elapsed since last EPD temp read
-            if (!epd_busy && !transfer_busy)
+            uint32_t batt_period = conn ? 60u : 300u;
+            if (now_sec < last_batt_sample_sec || (now_sec - last_batt_sample_sec) >= batt_period)
             {
-                temperature = (int8_t)EPD_refresh_temp_if_stale(now_sec, 300);
+                last_batt_sample_sec = now_sec;
+                battery_mv = get_battery_mv();
+                battery_level = get_battery_level(battery_mv);
             }
 
-            pet_tick_30s(now_sec, (uint8_t)cur_time.tm_hour, (int8_t)temperature, battery_mv, battery_level, ble_get_connected() ? 1 : 0);
+            // Re-read SSD1680 temperature sensor every 5m connected, 10m daytime idle, or 15m sleeping
+            if (!epd_busy && !transfer_busy)
+            {
+                uint32_t temp_age = conn ? 300u : ((pet_state.mood == PET_MOOD_SLEEPING) ? 900u : 600u);
+                temperature = (int8_t)EPD_refresh_temp_if_stale(now_sec, temp_age);
+            }
+
+            pet_tick_30s(now_sec, (uint8_t)cur_time.tm_hour, (int8_t)temperature, battery_mv, battery_level, conn);
+        }
+        else if (now_sec < last_batt_sample_sec || (now_sec - last_batt_sample_sec) >= 1800u)
+        {
+            last_batt_sample_sec = now_sec;
+            battery_mv = get_battery_mv();
+            battery_level = get_battery_level(battery_mv);
         }
 
         set_adv_data(temperature * 10, battery_level, battery_mv);
@@ -178,7 +193,7 @@ _attribute_ram_code_ void main_loop(void)
         if (time_reached_period(Timer_CH_0, led_period))
         {
             uint8_t led_color = pet_get_status_led_color(now_sec, ble_get_connected() ? 1 : 0);
-            led_blink_pulse(led_color, 5000);
+            led_blink_pulse(led_color, 2000);
         }
     }
 
@@ -187,18 +202,40 @@ _attribute_ram_code_ void main_loop(void)
         epd_update(cur_time, battery_mv, temperature);
     }
 
-    if (epd_state_handler() || rf_scanner_get_stats()->scanning_active || nfc_is_debouncing())
+    uint8_t epd_still_busy = epd_state_handler();
+    pet_flush_pending_save((epd_still_busy || transfer_busy || rf_scanner_get_stats()->scanning_active || nfc_is_debouncing()) ? 1u : 0u);
+
+    if (rf_scanner_get_stats()->scanning_active || nfc_is_debouncing())
     {
-        // Keep MCU active during EPD waveform drive, RF scan window, or active NFC RF session
+        // Keep MCU active during RF scan window or active NFC RF session
+        bls_pm_setAppWakeupLowPower(0, 0);
         bls_pm_setSuspendMask(SUSPEND_DISABLE);
     }
-    else if (transfer_busy)
+    else if (transfer_busy || epd_still_busy)
     {
+        // Suspend MCU (SRAM & GPIOs latched) during EPD waveform wait or active BLE transfer (~0.12mA vs ~3.8mA active)
         bls_pm_setWakeupSource(nfc_can_pad_wakeup() ? PM_WAKEUP_PAD : 0);
+        if (epd_still_busy && !transfer_busy)
+        {
+            uint16_t poll_ms = epd_get_busy_poll_ms();
+            if (poll_ms > 0)
+            {
+                bls_pm_setAppWakeupLowPower(clock_time() + (uint32_t)poll_ms * CLOCK_16M_SYS_TIMER_CLK_1MS, 1);
+            }
+            else
+            {
+                bls_pm_setAppWakeupLowPower(0, 0);
+            }
+        }
+        else
+        {
+            bls_pm_setAppWakeupLowPower(0, 0);
+        }
         bls_pm_setSuspendMask(SUSPEND_ADV | SUSPEND_CONN);
     }
     else
     {
+        bls_pm_setAppWakeupLowPower(0, 0);
         bls_pm_setWakeupSource(nfc_can_pad_wakeup() ? PM_WAKEUP_PAD : 0);
         blt_pm_proc();
     }

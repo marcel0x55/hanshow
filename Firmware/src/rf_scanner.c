@@ -768,7 +768,7 @@ void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transf
     if (rf_stats.scanning_active) {
         if (busy_transfer) {
             finish_scan_window(now_sec, 1);
-        } else if (clock_time_exceed(scan_window_start_ms, 1650 * 1000)) {
+        } else if (clock_time_exceed(scan_window_start_ms, 1500 * 1000)) {
             finish_scan_window(now_sec, 0);
         }
         return;
@@ -780,10 +780,28 @@ void rf_scanner_tick(uint32_t now_sec, uint8_t is_connected, uint8_t busy_transf
         refresh_playdate_state(now_sec);
     }
 
-    if (last_scan_start_sec == 0 || now_sec < last_scan_start_sec) {
-        last_scan_start_sec = (now_sec >= 25) ? (now_sec - 25) : 1;
+    // Fast 30s scanning when connected, active alert/playdate, or in transit;
+    // 45s daytime / 60s overnight when passively tracking a persistent candidate (strictly <180s TTL and >=10 windows/10m);
+    // 90s in silent empty daytime rooms (0 devs) and 120s overnight idle.
+    uint32_t scan_period = 60u;
+    if (is_connected ||
+        rf_stats.tracker_count > 0 ||
+        rf_stats.playdate_active ||
+        rf_stats.env_profile == ENV_TRANSIT) {
+        scan_period = 30u;
+    } else if (hour >= 23u || hour < 7u) {
+        scan_period = (rf_stats.persist_monitored > 0) ? 60u : 120u;
+    } else if (rf_stats.persist_monitored > 0) {
+        scan_period = 45u;
+    } else if (rf_stats.env_profile == ENV_QUIET && rf_stats.last_unique_devices == 0) {
+        scan_period = 90u;
     }
-    if (!busy_transfer && (now_sec - last_scan_start_sec) >= 30) {
+
+    if (last_scan_start_sec == 0 || now_sec < last_scan_start_sec) {
+        uint32_t init_back = (scan_period > 5u) ? (scan_period - 5u) : 0u;
+        last_scan_start_sec = (now_sec >= init_back) ? (now_sec - init_back) : 1u;
+    }
+    if (!busy_transfer && (now_sec - last_scan_start_sec) >= scan_period) {
         rf_scanner_start_window(now_sec, is_connected);
     }
 }

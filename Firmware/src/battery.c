@@ -87,6 +87,7 @@ _attribute_ram_code_ uint16_t get_battery_mv(void)
 	uint16_t batt_mv = (uint16_t)adc_sample_and_get_result();
 	adc_power_on_sar_adc(0);
 	adc_enable_clk_24m_to_sar_adc(0);
+	adc_set_ain_pre_scaler(ADC_PRESCALER_1);
 	adc_base_pin_init(GPIO_PB7);
 	return batt_mv;
 }

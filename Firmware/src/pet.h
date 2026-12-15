@@ -89,6 +89,7 @@ typedef struct {
 void pet_init(void);
 void pet_reset(void);
 void pet_save_to_flash(void);
+void pet_flush_pending_save(uint8_t busy);
 
 void pet_tick_1s(uint32_t now_sec, uint8_t epd_busy);
 void pet_sync_live_mood(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint8_t batt_pct, uint8_t ble_connected);

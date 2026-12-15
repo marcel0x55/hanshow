@@ -20,6 +20,8 @@ static RAM uint8_t prev_mood = 0xFF;
 static RAM uint8_t prev_tracker_alert = 0;
 static RAM uint8_t prev_playdate_active = 0;
 static RAM uint16_t save_counter = 0;
+static RAM uint8_t pet_save_pending = 0;
+static RAM uint32_t last_pet_1s_sec = 0;
 
 static uint8_t xor_crc(const uint8_t *buf, uint16_t len_minus_1)
 {
@@ -85,11 +87,20 @@ void pet_reset(void)
 
 void pet_save_to_flash(void)
 {
+    pet_save_pending = 0;
+    save_counter = 0;
     pet_state.magic = PET_MAGIC;
     pet_state.len = sizeof(pet_state_t);
     pet_state.crc = xor_crc((const uint8_t *)&pet_state, sizeof(pet_state_t) - 1);
     flash_erase_sector(PET_FLASH_ADDR);
     flash_write_page(PET_FLASH_ADDR, sizeof(pet_state_t), (uint8_t *)&pet_state);
+}
+
+void pet_flush_pending_save(uint8_t busy)
+{
+    if (pet_save_pending && !busy) {
+        pet_save_to_flash();
+    }
 }
 
 void pet_init(void)
@@ -143,6 +154,7 @@ void pet_init(void)
     pet_runtime.force_full_refresh = 1;
     prev_mood = pet_state.mood;
     prev_playdate_active = 0;
+    last_pet_1s_sec = 0;
 }
 
 static void pet_recompute_mood_and_stage(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint8_t batt_pct, uint8_t ble_connected)
@@ -295,19 +307,24 @@ void pet_tick_30s(uint32_t now_sec, uint8_t hour, int8_t temp_c, uint16_t batt_m
     pet_runtime.just_playdated = 0;
 
     save_counter++;
-    if (save_counter >= 60) {
+    if (save_counter >= 120) {
         save_counter = 0;
-        pet_save_to_flash();
+        pet_save_pending = 1;
     }
 }
 
 void pet_tick_1s(uint32_t now_sec, uint8_t epd_busy)
 {
-    (void)now_sec;
+    uint32_t dt = 1u;
+    if (last_pet_1s_sec != 0 && now_sec > last_pet_1s_sec) {
+        uint32_t diff = now_sec - last_pet_1s_sec;
+        dt = (diff <= 10u) ? diff : 1u;
+    }
+    last_pet_1s_sec = now_sec;
 
     if (pet_runtime.display_mode == DISPLAY_MODE_PHOTO) {
         if (pet_runtime.photo_duration_sec > 0 && !epd_busy) {
-            pet_runtime.photo_elapsed_sec++;
+            pet_runtime.photo_elapsed_sec += dt;
             if (pet_runtime.photo_elapsed_sec >= pet_runtime.photo_duration_sec) {
                 pet_stop_to_tamagotchi();
             }
@@ -319,7 +336,7 @@ void pet_tick_1s(uint32_t now_sec, uint8_t epd_busy)
         }
 
         if (slideshow_cfg.total_duration_sec > 0) {
-            pet_runtime.slideshow_elapsed_sec++;
+            pet_runtime.slideshow_elapsed_sec += dt;
             if (pet_runtime.slideshow_elapsed_sec >= slideshow_cfg.total_duration_sec) {
                 pet_stop_to_tamagotchi();
                 return;
@@ -327,7 +344,7 @@ void pet_tick_1s(uint32_t now_sec, uint8_t epd_busy)
         }
 
         if (!epd_busy) {
-            pet_runtime.slide_elapsed_sec++;
+            pet_runtime.slide_elapsed_sec += dt;
             uint16_t cur_dur = slideshow_cfg.slide_duration_sec[pet_runtime.current_slide_idx];
             if (cur_dur < 5) cur_dur = 5;
             if (pet_runtime.slide_elapsed_sec >= cur_dur) {

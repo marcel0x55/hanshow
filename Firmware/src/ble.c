@@ -140,7 +140,7 @@ _attribute_ram_code_ void ble_disconnect_callback(uint8_t e, uint8_t *p, int n)
 
 _attribute_ram_code_ void user_set_rf_power(uint8_t e, uint8_t *p, int n)
 {
-	rf_set_power_level_index(RF_POWER_P3p01dBm);
+	rf_set_power_level_index(RF_POWER_P0p04dBm);
 }
 
 _attribute_ram_code_ void ble_connect_callback(uint8_t e, uint8_t *p, int n)
@@ -159,7 +159,8 @@ _attribute_ram_code_ void ble_connect_callback(uint8_t e, uint8_t *p, int n)
 
 _attribute_ram_code_ void ble_set_connection_speed(uint16_t speed)
 {
-	bls_l2cap_requestConnParamUpdate(speed, speed + 2, 0, 2000);
+	uint16_t latency = (speed >= 100u) ? 4u : 0u;
+	bls_l2cap_requestConnParamUpdate(speed, speed + 2, latency, 2000);
 }
 
 _attribute_ram_code_ int otaWritePre(void *p)
@@ -176,6 +177,11 @@ _attribute_ram_code_ int RxTxWrite(void *p)
 {
 	cmd_parser(p);
 	return 0;
+}
+
+_attribute_ram_code_ static void app_wakeup_low_power_cb(int wake_type)
+{
+	(void)wake_type;
 }
 
 _attribute_ram_code_ void blt_pm_proc(void)
@@ -246,6 +252,7 @@ void init_ble(void)
 
 	////// Power Management initialization //////////
 	blc_ll_initPowerManagement_module();
+	bls_pm_registerAppWakeupLowPowerCb(app_wakeup_low_power_cb);
 	bls_pm_setSuspendMask(SUSPEND_ADV | DEEPSLEEP_RETENTION_ADV | SUSPEND_CONN | DEEPSLEEP_RETENTION_CONN);
 	blc_pm_setDeepsleepRetentionThreshold(95, 95);
 	blc_pm_setDeepsleepRetentionEarlyWakeupTiming(240);

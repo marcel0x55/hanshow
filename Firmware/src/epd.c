@@ -231,15 +231,22 @@ _attribute_ram_code_ void EPD_Display(unsigned char *image, unsigned char *red_i
     if (epd_model == 1)
         epd_temperature = EPD_BW_213_Display(image, size, full_or_partial);
     else if (epd_model == 2)
-        epd_temperature = EPD_BWR_213_Display(image, red_image, size, full_or_partial);
+    {
+        uint8_t sampled_temp = EPD_BWR_213_Display(image, red_image, size, full_or_partial);
+        if (full_or_partial)
+            epd_temperature = sampled_temp;
+    }
     else if (epd_model == 4)
         epd_temperature = EPD_BW_213_ice_Display(image, size, full_or_partial);
     else if (epd_model == 5)
         epd_temperature = EPD_BWR_296_Display_BWR(image, red_image, size, full_or_partial);
     wd_clear();
 
-    epd_temperature_is_read = 1;
-    last_temp_sample_sec = get_unix_time();
+    if (full_or_partial || epd_model != 2)
+    {
+        epd_temperature_is_read = 1;
+        last_temp_sample_sec = get_unix_time();
+    }
     epd_busy_start_tick = clock_time();
     epd_idle_confirm_tick = 0;
     epd_idle_confirming = 0;
@@ -297,6 +304,19 @@ _attribute_ram_code_ uint8_t epd_state_handler(void)
     }
     }
     return epd_update_state;
+}
+
+_attribute_ram_code_ uint16_t epd_get_busy_poll_ms(void)
+{
+    if (epd_update_state == 0)
+        return 0;
+    if (epd_idle_confirming)
+        return 10u;
+    if (!clock_time_exceed(epd_busy_start_tick, 800u * 1000u))
+        return 250u;
+    if (!clock_time_exceed(epd_busy_start_tick, 2000u * 1000u))
+        return 120u;
+    return 350u;
 }
 
 void FixBuffer(uint8_t *pSrc, uint8_t *pDst, uint16_t width, uint16_t height)
@@ -1864,7 +1884,7 @@ void epd_update(struct date_time _time, uint16_t battery_mv, int16_t temperature
     default:
     {
         const rf_scan_stats_t *rf = rf_scanner_get_stats();
-        // Wait for active BLE scan window (~1.65s) to finish before starting an EPD refresh so scans aren't aborted early
+        // Wait for active BLE scan window (~1.5s) to finish before starting an EPD refresh so scans aren't aborted early
         if (rf->scanning_active)
             break;
 
@@ -1874,26 +1894,36 @@ void epd_update(struct date_time _time, uint16_t battery_mv, int16_t temperature
         if (now_sec < last_partial_refresh_sec)
             last_partial_refresh_sec = now_sec;
 
+        uint8_t rf_changed = (rf->last_unique_devices != last_rf_devs_drawn) ? 1 : 0;
+        uint8_t live_interactive = (ble_get_connected() ||
+                                    rf->playdate_active ||
+                                    rf_scanner_has_tracker_alert(now_sec)) ? 1 : 0;
+
         uint32_t full_interval_sec = (uint32_t)pet_state.refresh_interval_min * 60u;
         if (full_interval_sec < 300u)
             full_interval_sec = 300u;
+        if (pet_state.mood == PET_MOOD_SLEEPING && !live_interactive)
+        {
+            full_interval_sec *= 2u;
+            if (full_interval_sec > 5400u)
+                full_interval_sec = 5400u;
+        }
 
         uint8_t do_full = (!has_drawn_once ||
                            pet_runtime.force_full_refresh ||
                            epd_wait_update ||
-                           partial_updates_since_full >= 30u ||
+                           partial_updates_since_full >= 120u ||
                            (now_sec - last_full_refresh_sec) >= full_interval_sec) ? 1 : 0;
 
-        uint8_t rf_changed = (rf->last_unique_devices != last_rf_devs_drawn) ? 1 : 0;
-        uint8_t awake_or_live = (pet_state.mood != PET_MOOD_SLEEPING ||
-                                 ble_get_connected() ||
-                                 rf->playdate_active ||
-                                 rf_scanner_has_tracker_alert(now_sec)) ? 1 : 0;
+        uint8_t awake_or_live = (pet_state.mood != PET_MOOD_SLEEPING || live_interactive) ? 1 : 0;
         uint8_t activity = (pet_runtime.need_display_refresh ||
                             (awake_or_live && (rf->last_unique_devices > 0 || rf_changed || pet_state.mood != PET_MOOD_SLEEPING))) ? 1 : 0;
 
         uint8_t minute_changed = ((uint8_t)_time.tm_min != last_drawn_min) ? 1 : 0;
-        uint8_t partial_due = (((now_sec - last_partial_refresh_sec) >= 10u && activity)) ? 1 : 0;
+        uint32_t partial_period_sec = live_interactive ? 10u : 30u;
+        // Coalesce idle daytime animations near minute boundary (:50..:59) so they combine with the upcoming :00 clock redraw
+        uint8_t coalesce_min_edge = (!live_interactive && (uint8_t)_time.tm_sec >= 50u) ? 1u : 0u;
+        uint8_t partial_due = (!coalesce_min_edge && (now_sec - last_partial_refresh_sec) >= partial_period_sec && activity) ? 1u : 0u;
 
         if (do_full || pet_runtime.need_display_refresh || partial_due || minute_changed)
         {

@@ -195,25 +195,28 @@ _attribute_ram_code_ uint8_t EPD_BWR_213_Display(unsigned char *image, unsigned 
     EPD_WriteData(0x00);
     EPD_WriteData(0x80);
 
-    // Temperature sensor control
-    EPD_WriteCmd(0x18);
-    EPD_WriteData(0x80);
+    if (full_or_partial)
+    {
+        // Temperature sensor control (only needed when 0xF7 uses OTP temp-indexed LUT)
+        EPD_WriteCmd(0x18);
+        EPD_WriteData(0x80);
 
-    // Display update control
-    EPD_WriteCmd(0x22);
-    EPD_WriteData(0xB1);
-    
-    // Master Activation
-    EPD_WriteCmd(0x20);
+        // Display update control
+        EPD_WriteCmd(0x22);
+        EPD_WriteData(0xB1);
 
-    EPD_CheckStatus_inverted(1000);
+        // Master Activation
+        EPD_WriteCmd(0x20);
 
-    // Temperature sensor read from register
-    EPD_WriteCmd(0x1B);
-    epd_temperature = EPD_SPI_read();    
-    EPD_SPI_read();
+        EPD_CheckStatus_inverted(1000);
 
-    WaitMs(5);
+        // Temperature sensor read from register
+        EPD_WriteCmd(0x1B);
+        epd_temperature = EPD_SPI_read();
+        EPD_SPI_read();
+
+        WaitMs(5);
+    }
 
     // Set RAM X address
     EPD_WriteCmd(0x4E);

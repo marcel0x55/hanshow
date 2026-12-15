@@ -16,6 +16,7 @@ void EPD_Display(unsigned char *image, unsigned char *red_image, int size, uint8
 void epd_display_tiff(uint8_t *pData, int iSize);
 void epd_set_sleep(void);
 uint8_t epd_state_handler(void);
+uint16_t epd_get_busy_poll_ms(void);
 void epd_display_char(uint8_t data);
 void epd_clear(void);
 
