@@ -1543,13 +1543,18 @@
         setStep('commit', 'err');
         throw new Error(`Tag REJECTED commit! Reported Sum16=0x${hex(reported, 4)} (expected 0x${crcHex}). Bank 0 untouched.`);
       } catch (err) {
-        if (/Device disconnected|Timeout/i.test(err.message)) {
+        if (/Device disconnected/i.test(err.message) || !gattServer || !gattServer.connected) {
           verifiedReadyToCommit = false;
           setStep('commit', 'done');
-          setProgress(100, 'Commit complete! Wait 10s, reconnect, and click "Verify Bank 0 Matches .bin".', 'Done', 'ok');
-          showBanner('ok', 'Commit sent and tag rebooted! Wait ~10 seconds, reconnect, and click "Verify Bank 0 Matches .bin" to confirm.');
-          log('Commit accepted (tag rebooted / stopped responding as expected).', 'ok');
+          setProgress(100, 'Tag disconnected to copy & reboot! Wait 10s, reconnect, and click "Verify Bank 0 Matches .bin".', 'Rebooting', 'ok');
+          showBanner('ok', 'Commit accepted — tag disconnected to flash Bank 0 & reboot! Wait ~10 seconds, reconnect, and click "Verify Bank 0 Matches .bin".');
+          log('Tag disconnected after commit command (expected during Bank 0 copy & reboot).', 'ok');
           return;
+        }
+        if (/Timeout/i.test(err.message)) {
+          setStep('commit', 'err');
+          log('WARNING: Tag stayed CONNECTED and did NOT reboot or reply within 8 s of 07C001CEED! Bank 0 was probably NOT updated.', 'err');
+          throw new Error(`Commit command (07C001CEED${crcHex}) did NOT cause the tag to reboot or disconnect — Bank 0 was likely NOT overwritten. Click "Inspect Tag Flash" to check Bank 0 vs Bank 1.`);
         }
         throw err;
       }
@@ -1580,20 +1585,24 @@
         log('Inspecting tag flash (read-only)...');
         const h0 = await readFlash20(0x00000);
         const h1 = await readFlash20(OTA_BANK_START);
+        const s0 = await readFlash20(0x00014);
+        const s1 = await readFlash20(OTA_BANK_START + 0x14);
+        const size0 = u32le(s0, 0x04);
+        const size1 = u32le(s1, 0x04);
         const m0 = u32le(h0, 0x08);
         const m1 = u32le(h1, 0x08);
-        $('tagBank0').textContent = `${m0 === 0x544C4E4B ? 'KNLT OK' : '0x' + hex(m0, 8)} (${bytesToHex(h0.slice(0, 4))})`;
+        $('tagBank0').textContent = `${m0 === 0x544C4E4B ? 'KNLT' : '0x' + hex(m0, 8)} (${m0 === 0x544C4E4B ? size0.toLocaleString() + ' B' : bytesToHex(h0.slice(0, 4))})`;
         $('tagBank0').className = `kv-val ${m0 === 0x544C4E4B ? 'ok' : 'warn'}`;
-        $('tagBank1').textContent = m1 === 0xFFFFFFFF ? 'Erased (0xFF)' : (m1 === 0x544C4E4B ? 'KNLT staged' : `0x${hex(m1, 8)}`);
+        $('tagBank1').textContent = m1 === 0xFFFFFFFF ? 'Erased (0xFF)' : (m1 === 0x544C4E4B ? `KNLT (${size1.toLocaleString()} B)` : `0x${hex(m1, 8)}`);
         $('tagBank1').className = `kv-val ${m1 === 0x544C4E4B ? 'ok' : ''}`;
-        log(`Bank 0 (0x00000): ${bytesToHex(h0)}`);
-        log(`Bank 1 (0x20000): ${bytesToHex(h1)}`);
+        log(`Bank 0 (0x00000): ${bytesToHex(h0)}  _bin_size_=${size0} B (0x${hex(size0, 6)})`);
+        log(`Bank 1 (0x20000): ${bytesToHex(h1)}  _bin_size_=${size1} B (0x${hex(size1, 6)})`);
         const sum = await queryStageSum16();
         $('tagSum16').textContent = `0x${hex(sum, 4)}`;
         const match = fwInfo && sum === fwInfo.sum16;
         $('tagSum16').className = `kv-val ${fwInfo ? (match ? 'ok' : 'warn') : ''}`;
         log(`Staging bank Sum16: 0x${hex(sum, 4)}${fwInfo ? (match ? ' (MATCHES selected .bin!)' : ` (differs from selected .bin 0x${hex(fwInfo.sum16, 4)})`) : ''}`, match ? 'ok' : 'warn');
-        showBanner('info', `Inspect complete — Bank 0 magic: ${m0 === 0x544C4E4B ? 'KNLT' : '0x' + hex(m0, 8)}, Bank 1 Sum16: 0x${hex(sum, 4)}.`);
+        showBanner('info', `Inspect complete — Bank 0: ${m0 === 0x544C4E4B ? size0.toLocaleString() + ' B' : '0x' + hex(m0, 8)}, Bank 1: ${m1 === 0x544C4E4B ? size1.toLocaleString() + ' B' : '0x' + hex(m1, 8)}, Sum16: 0x${hex(sum, 4)}.`);
       } catch (err) {
         log(`Inspect failed: ${err.message}`, 'err');
         showBanner('err', `Inspect failed: ${err.message}`);
