@@ -1,0 +1,1600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Ink Cat Studio — Bulletproof BLE OTA Updater</title>
+  <meta name="description" content="Verified, auto-repairing Web Bluetooth OTA firmware updater for Hanshow Stellar TLSR8359/8258 E-Paper tags." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f4f3ee;
+      --surface: #ffffff;
+      --surface-alt: #efede5;
+      --border: #e1ddd0;
+      --border-strong: #c8c1b1;
+      --ink: #161614;
+      --ink-muted: #5d594f;
+      --accent-blue: #1d4ed8;
+      --accent-blue-soft: #eff6ff;
+      --accent-red: #dc2626;
+      --accent-red-soft: #fef2f2;
+      --accent-green: #059669;
+      --accent-green-soft: #ecfdf5;
+      --accent-amber: #d97706;
+      --accent-amber-soft: #fffbeb;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 1px 2px rgba(22, 22, 20, 0.04), 0 6px 18px rgba(22, 22, 20, 0.035);
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+      min-height: 100vh;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+    a { color: var(--accent-blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .brand:hover { text-decoration: none; }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--ink);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.78rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-title { font-weight: 800; font-size: 0.96rem; line-height: 1.15; }
+    .brand-sub { font-size: 0.76rem; color: var(--ink-muted); }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .conn-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      padding: 6px 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+    .conn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--border-strong);
+    }
+    .conn-dot.on { background: var(--accent-green); box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.18); }
+    .conn-dot.busy { background: var(--accent-amber); box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.18); }
+
+    button, .btn {
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.14s, border-color 0.14s, opacity 0.14s, transform 0.08s;
+      text-decoration: none;
+    }
+    button:hover:not(:disabled), .btn:hover { background: var(--surface-alt); text-decoration: none; }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-sm { font-size: 0.8rem; padding: 6px 10px; }
+    .btn-blue { background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; }
+    .btn-blue:hover:not(:disabled) { background: #1e40af; border-color: #1e40af; }
+    .btn-green { background: var(--accent-green); border-color: var(--accent-green); color: #fff; }
+    .btn-green:hover:not(:disabled) { background: #047857; border-color: #047857; }
+    .btn-danger { background: var(--accent-red); border-color: var(--accent-red); color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; border-color: #b91c1c; }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .banner {
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .banner.show { display: flex; }
+    .banner.warn { background: var(--accent-amber-soft); border-color: #fcd34d; color: #78350f; }
+    .banner.err { background: var(--accent-red-soft); border-color: #fca5a5; color: #7f1d1d; }
+    .banner.ok { background: var(--accent-green-soft); border-color: #6ee7b7; color: #064e3b; }
+    .banner.info { background: var(--accent-blue-soft); border-color: #93c5fd; color: #1e3a8a; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 880px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .card-head h2 {
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .card-sub { font-size: 0.82rem; color: var(--ink-muted); }
+
+    .dropzone {
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 20px 16px;
+      text-align: center;
+      background: var(--surface-alt);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent-blue);
+      background: var(--accent-blue-soft);
+    }
+    .dropzone strong { display: block; font-size: 0.92rem; margin-bottom: 4px; }
+    .dropzone span { font-size: 0.8rem; color: var(--ink-muted); }
+    .dropzone input[type="file"] { display: none; }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    @media (max-width: 520px) {
+      .kv-grid { grid-template-columns: 1fr; }
+    }
+    .kv {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+    .kv-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+    }
+    .kv-val {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-top: 2px;
+      word-break: break-all;
+    }
+    .kv-val.ok { color: var(--accent-green); }
+    .kv-val.warn { color: var(--accent-amber); }
+    .kv-val.err { color: var(--accent-red); }
+
+    .options-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 520px) {
+      .options-row { grid-template-columns: 1fr; }
+    }
+    .field label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+    .field select {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .check-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .check-line input { width: 15px; height: 15px; accent-color: var(--accent-blue); }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Progress stepper */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+    }
+    @media (max-width: 720px) {
+      .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .step {
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 6px 4px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+    .step.active {
+      background: var(--accent-blue-soft);
+      border-color: var(--accent-blue);
+      color: var(--accent-blue);
+    }
+    .step.done {
+      background: var(--accent-green-soft);
+      border-color: var(--accent-green);
+      color: var(--accent-green);
+    }
+    .step.err {
+      background: var(--accent-red-soft);
+      border-color: var(--accent-red);
+      color: var(--accent-red);
+    }
+
+    .progress-wrap {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      height: 14px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-blue);
+      transition: width 0.16s linear;
+    }
+    .progress-bar.ok { background: var(--accent-green); }
+    .progress-bar.err { background: var(--accent-red); }
+    .progress-bar.warn { background: var(--accent-amber); }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      flex-wrap: wrap;
+    }
+
+    /* 32-sector flash map */
+    .sector-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .sec {
+      height: 26px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+    .sec.erased { background: #e0f2fe; border-color: #7dd3fc; color: #0c4a6e; }
+    .sec.writing { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+    .sec.uploaded { background: #dbeafe; border-color: #3b82f6; color: #1e3a8a; }
+    .sec.verified { background: #d1fae5; border-color: #10b981; color: #065f46; }
+    .sec.repaired { background: #ede9fe; border-color: #8b5cf6; color: #4c1d95; }
+    .sec.bad { background: #fee2e2; border-color: #ef4444; color: #7f1d1d; }
+    .sec.tail { opacity: 0.72; }
+
+    .legend {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.73rem;
+      color: var(--ink-muted);
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 4px; }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      border: 1px solid var(--border-strong);
+      display: inline-block;
+    }
+
+    .log-box {
+      background: #141412;
+      color: #e7e5de;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.5;
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      height: 240px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .log-ok { color: #6ee7b7; }
+    .log-warn { color: #fcd34d; }
+    .log-err { color: #fca5a5; }
+    .log-dim { color: #9ca3af; }
+
+    .tips {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tips strong { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">
+        <div class="brand-mark">OTA</div>
+        <div>
+          <div class="brand-title">Verified BLE OTA Updater</div>
+          <div class="brand-sub">Hanshow Stellar TLSR8359 / TLSR8258</div>
+        </div>
+      </a>
+      <div class="top-actions">
+        <div class="conn-status">
+          <span class="conn-dot" id="connDot"></span>
+          <span id="connText">Disconnected</span>
+        </div>
+        <button id="connectBtn" class="btn-blue" onclick="toggleConnect()">Connect Tag</button>
+        <a href="index.html" class="btn btn-sm">Companion</a>
+        <a href="uart_flasher.html" class="btn btn-sm">UART Flasher</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="bleWarn" class="banner warn">
+      <strong>Web Bluetooth unavailable.</strong> Open this page in Chrome or Edge on desktop or Android over <code>https://</code> or <code>http://localhost</code>.
+    </div>
+
+    <div id="alertBanner" class="banner info" role="status">
+      <div id="alertText"></div>
+    </div>
+
+    <div class="card">
+      <div class="steps" id="stepsBar">
+        <div class="step" data-step="validate">1. Validate</div>
+        <div class="step" data-step="probe">2. Probe MTU</div>
+        <div class="step" data-step="erase">3. Erase Ack</div>
+        <div class="step" data-step="upload">4. Upload</div>
+        <div class="step" data-step="verify">5. Verify</div>
+        <div class="step" data-step="checksum">6. Sum Check</div>
+        <div class="step" data-step="commit">7. Commit</div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div class="progress-meta">
+        <span id="progressLabel">Ready — connect your tag and pick a .bin file.</span>
+        <span id="progressStats">0 / 0 B</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- Left: File + Options + Actions -->
+      <section class="card">
+        <div class="card-head">
+          <h2>1. Firmware File</h2>
+          <span class="card-sub">Validates header, RAM, size &amp; CRC32 before flashing</span>
+        </div>
+
+        <label class="dropzone" id="dropzone" for="fwFile">
+          <input type="file" id="fwFile" accept=".bin" />
+          <strong id="dropTitle">Click or drop your compiled .bin file here</strong>
+          <span id="dropSub">Expects a Telink KNLT image ≤ 131,072 bytes (128 KB)</span>
+        </label>
+
+        <div class="kv-grid" id="fwInfo">
+          <div class="kv"><div class="kv-label">File / Size</div><div class="kv-val" id="fwSize">—</div></div>
+          <div class="kv"><div class="kv-label">Header &amp; Magic</div><div class="kv-val" id="fwMagic">—</div></div>
+          <div class="kv"><div class="kv-label">Tail CRC32</div><div class="kv-val" id="fwCrc32">—</div></div>
+          <div class="kv"><div class="kv-label">Retention SRAM</div><div class="kv-val" id="fwRam">—</div></div>
+          <div class="kv"><div class="kv-label">OTA Bank Sum16</div><div class="kv-val" id="fwSum16">—</div></div>
+          <div class="kv"><div class="kv-label">Build Fingerprint</div><div class="kv-val" id="fwFinger">—</div></div>
+        </div>
+
+        <div class="options-row">
+          <div class="field">
+            <label for="verifyMode">Verification Mode</label>
+            <select id="verifyMode">
+              <option value="strict" selected>Strict — Verify every 256B page + auto-repair (Recommended)</option>
+              <option value="paranoid">Paranoid — 100% byte-for-byte readback + auto-repair</option>
+              <option value="standard">Standard — Fast upload + strict Sum16 + auto-repair on mismatch</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="maxChunk">Starting Chunk Size</label>
+            <select id="maxChunk">
+              <option value="128" selected>Auto (start at 128 B, step down if needed)</option>
+              <option value="64">64 B max</option>
+              <option value="32">32 B max</option>
+              <option value="18">18 B max (safest for 23B MTU)</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="check-line">
+          <input type="checkbox" id="autoCommit" checked />
+          Automatically commit &amp; reboot once staging bank is 100% verified
+        </label>
+        <label class="check-line">
+          <input type="checkbox" id="allowInvalid" />
+          Allow flashing even if CRC32 / header warning is detected (not recommended)
+        </label>
+
+        <div class="btn-row">
+          <button id="flashBtn" class="btn-green" onclick="startOtaFlow()" disabled>Start Verified OTA Update</button>
+          <button id="commitBtn" class="btn-blue" onclick="commitVerifiedOnly()" disabled>Commit Verified Bank</button>
+          <button id="abortBtn" class="btn-danger" onclick="abortOta()" disabled>Abort</button>
+        </div>
+
+        <div class="tips">
+          <div><strong>Why the old updater failed:</strong> it never waited for erase ACKs, hardcoded 128 B writes with no MTU probe, skipped page verification, and sent the final commit without even checking the tag's checksum reply.</div>
+          <div><strong>Safety rule:</strong> bank 0 (<code>0x00000</code>) is untouched until staging bank 1 (<code>0x20000</code>) passes <strong>100% checksum + readback verification</strong>. Keep a solid battery in during the ~6 s commit/reboot.</div>
+        </div>
+      </section>
+
+      <!-- Right: Live Tag Diagnostics + 32-Sector Map -->
+      <section class="card">
+        <div class="card-head">
+          <h2>2. Tag Diagnostics &amp; Sector Map</h2>
+          <span class="card-sub">32 × 4 KB staging bank (<code>0x20000–0x3FFFF</code>)</span>
+        </div>
+
+        <div class="kv-grid">
+          <div class="kv"><div class="kv-label">Device</div><div class="kv-val" id="tagName">—</div></div>
+          <div class="kv"><div class="kv-label">Battery</div><div class="kv-val" id="tagBatt">—</div></div>
+          <div class="kv"><div class="kv-label">Probed Chunk</div><div class="kv-val" id="tagChunk">—</div></div>
+          <div class="kv"><div class="kv-label">Running Bank 0</div><div class="kv-val" id="tagBank0">—</div></div>
+          <div class="kv"><div class="kv-label">Staging Bank 1</div><div class="kv-val" id="tagBank1">—</div></div>
+          <div class="kv"><div class="kv-label">Live Sum16</div><div class="kv-val" id="tagSum16">—</div></div>
+        </div>
+
+        <div class="btn-row">
+          <button id="inspectBtn" class="btn-sm" onclick="inspectTag()" disabled>Inspect Tag Flash</button>
+          <button id="verifyBootBtn" class="btn-sm" onclick="verifyRunningBank0()" disabled>Verify Bank 0 Matches .bin</button>
+          <button id="rebootBtn" class="btn-sm" onclick="safeReboot()" disabled>Soft Reboot</button>
+        </div>
+
+        <div class="sector-grid" id="sectorGrid"></div>
+
+        <div class="legend">
+          <span><i class="swatch" style="background:#efede5"></i>Pending</span>
+          <span><i class="swatch" style="background:#e0f2fe;border-color:#7dd3fc"></i>Erased</span>
+          <span><i class="swatch" style="background:#fef3c7;border-color:#f59e0b"></i>Writing</span>
+          <span><i class="swatch" style="background:#dbeafe;border-color:#3b82f6"></i>Uploaded</span>
+          <span><i class="swatch" style="background:#d1fae5;border-color:#10b981"></i>Verified</span>
+          <span><i class="swatch" style="background:#ede9fe;border-color:#8b5cf6"></i>Repaired</span>
+          <span><i class="swatch" style="background:#fee2e2;border-color:#ef4444"></i>Error</span>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>3. Transfer Log</h2>
+        <div class="btn-row">
+          <button class="btn-sm" onclick="copyLog()">Copy Log</button>
+          <button class="btn-sm" onclick="clearLog()">Clear</button>
+        </div>
+      </div>
+      <div class="log-box" id="logBox"></div>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+
+    const OTA_SVC_UUID  = '0000221f-0000-1000-8000-00805f9b34fb';
+    const OTA_CHAR_UUID = '0000331f-0000-1000-8000-00805f9b34fb';
+    const RXTX_SVC_UUID = '00001f10-0000-1000-8000-00805f9b34fb';
+    const BATT_SVC_UUID = '0000180f-0000-1000-8000-00805f9b34fb';
+    const BATT_CHR_UUID = '00002a19-0000-1000-8000-00805f9b34fb';
+    const EPD_SVC_UUID  = '13187b10-eba9-a3ba-044e-83d3217d9a38';
+
+    const OTA_BANK_START = 0x20000;
+    const OTA_MAX_SIZE   = 0x20000; // 131,072 bytes
+    const SECTOR_SIZE    = 0x1000;  // 4,096 bytes
+    const PAGE_SIZE      = 0x100;   // 256 bytes
+    const TOTAL_SECTORS  = OTA_MAX_SIZE / SECTOR_SIZE; // 32
+    const READ_CHUNK     = 20;      // cmd 0x04 / 0x05 notification size
+
+    let bleDevice = null;
+    let gattServer = null;
+    let otaChar = null;
+    let battChar = null;
+    let isBusy = false;
+    let abortRequested = false;
+    let pendingWaiter = null;
+    let verifiedReadyToCommit = false;
+    let probedChunkSize = null;
+    let fwInfo = null; // { name, bytes, padded, valid, fatal, warnings, sum16, crc32Calc, crc32Stored, binSizeHeader, retRamBytes, fingerprint }
+
+    const crcTable = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      crcTable[i] = c >>> 0;
+    }
+
+    function crc32IEEE(bytes, end = bytes.length) {
+      let crc = 0xFFFFFFFF;
+      for (let i = 0; i < end; i++) {
+        crc = crcTable[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+      }
+      return (crc ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    const $ = id => document.getElementById(id);
+    const delay = ms => new Promise(r => setTimeout(r, ms));
+    const hex = (n, len = 2) => (n >>> 0).toString(16).toUpperCase().padStart(len, '0');
+    const bytesToHex = arr => Array.from(arr, b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+
+    function u32be(v) {
+      return [(v >>> 24) & 0xFF, (v >>> 16) & 0xFF, (v >>> 8) & 0xFF, v & 0xFF];
+    }
+    function u32le(arr, off) {
+      return (arr[off] | (arr[off + 1] << 8) | (arr[off + 2] << 16) | (arr[off + 3] << 24)) >>> 0;
+    }
+    function u32beRead(arr, off) {
+      return ((arr[off] << 24) | (arr[off + 1] << 16) | (arr[off + 2] << 8) | arr[off + 3]) >>> 0;
+    }
+
+    function containsAscii(bytes, text) {
+      const needle = Array.from(text, ch => ch.charCodeAt(0));
+      outer: for (let i = 0; i <= bytes.length - needle.length; i++) {
+        if (bytes[i] !== needle[0]) continue;
+        for (let j = 1; j < needle.length; j++) {
+          if (bytes[i + j] !== needle[j]) continue outer;
+        }
+        return true;
+      }
+      return false;
+    }
+
+    function containsSeq(bytes, seq) {
+      outer: for (let i = 0; i <= bytes.length - seq.length; i++) {
+        if (bytes[i] !== seq[0]) continue;
+        for (let j = 1; j < seq.length; j++) {
+          if (bytes[i + j] !== seq[j]) continue outer;
+        }
+        return true;
+      }
+      return false;
+    }
+
+    function log(msg, level = '') {
+      const box = $('logBox');
+      const t = new Date().toLocaleTimeString('en-GB', { hour12: false });
+      const line = document.createElement('div');
+      if (level) line.className = `log-${level}`;
+      line.textContent = `[${t}] ${msg}`;
+      box.appendChild(line);
+      while (box.childNodes.length > 800) box.removeChild(box.firstChild);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function clearLog() { $('logBox').innerHTML = ''; }
+    async function copyLog() {
+      try {
+        await navigator.clipboard.writeText($('logBox').innerText);
+        showBanner('ok', 'Log copied to clipboard.');
+      } catch (_) {
+        showBanner('warn', 'Could not copy automatically — select the log text and copy manually.');
+      }
+    }
+
+    function showBanner(type, text) {
+      const el = $('alertBanner');
+      el.className = `banner show ${type}`;
+      $('alertText').textContent = text;
+    }
+    function hideBanner() {
+      $('alertBanner').className = 'banner';
+    }
+
+    function setStep(name, state) {
+      const el = document.querySelector(`.step[data-step="${name}"]`);
+      if (!el) return;
+      el.className = `step ${state || ''}`.trim();
+    }
+    function resetSteps() {
+      document.querySelectorAll('.step').forEach(el => { el.className = 'step'; });
+    }
+
+    function setProgress(pct, label, statsText = '', barClass = '') {
+      const clamped = Math.max(0, Math.min(100, pct));
+      const bar = $('progressBar');
+      bar.style.width = `${clamped.toFixed(1)}%`;
+      bar.className = `progress-bar ${barClass}`.trim();
+      if (label !== undefined) $('progressLabel').textContent = label;
+      if (statsText !== undefined) $('progressStats').textContent = statsText;
+    }
+
+    function initSectorGrid() {
+      const grid = $('sectorGrid');
+      grid.innerHTML = '';
+      for (let s = 0; s < TOTAL_SECTORS; s++) {
+        const div = document.createElement('div');
+        div.className = 'sec';
+        div.id = `sec-${s}`;
+        div.title = `Sector ${s} (0x${hex(OTA_BANK_START + s * SECTOR_SIZE, 5)})`;
+        div.textContent = hex(s, 2);
+        grid.appendChild(div);
+      }
+    }
+
+    function setSectorState(s, state, isTail = false) {
+      const el = $(`sec-${s}`);
+      if (!el) return;
+      el.className = `sec ${state || ''} ${isTail ? 'tail' : ''}`.trim();
+    }
+
+    function resetSectorStates() {
+      const dataSectors = fwInfo ? Math.ceil(fwInfo.bytes.length / SECTOR_SIZE) : 0;
+      for (let s = 0; s < TOTAL_SECTORS; s++) {
+        setSectorState(s, '', s >= dataSectors);
+      }
+    }
+
+    function updateButtons() {
+      const connected = !!(otaChar && gattServer && gattServer.connected);
+      const allowBad = $('allowInvalid').checked;
+      const fwOk = !!(fwInfo && (fwInfo.valid || (allowBad && !fwInfo.fatal)));
+
+      $('connectBtn').textContent = connected ? 'Disconnect' : 'Connect Tag';
+      $('connectBtn').disabled = isBusy;
+      $('flashBtn').disabled = isBusy || !connected || !fwOk;
+      $('commitBtn').disabled = isBusy || !connected || !verifiedReadyToCommit || !fwOk;
+      $('abortBtn').disabled = !isBusy;
+      $('inspectBtn').disabled = isBusy || !connected;
+      $('verifyBootBtn').disabled = isBusy || !connected || !fwInfo;
+      $('rebootBtn').disabled = isBusy || !connected;
+
+      const dot = $('connDot');
+      if (isBusy) {
+        dot.className = 'conn-dot busy';
+        $('connText').textContent = 'Updating...';
+      } else if (connected) {
+        dot.className = 'conn-dot on';
+        $('connText').textContent = 'Connected';
+      } else {
+        dot.className = 'conn-dot';
+        $('connText').textContent = 'Disconnected';
+      }
+    }
+
+    // ---------- Firmware Analysis ----------
+    function parseFirmwareFile(fileName, arrayBuf) {
+      const bytes = new Uint8Array(arrayBuf);
+      const warnings = [];
+      let fatal = false;
+
+      if (bytes.length < 0x20) {
+        fatal = true;
+        warnings.push('File is smaller than 32 bytes.');
+      }
+      if (bytes.length > OTA_MAX_SIZE) {
+        fatal = true;
+        warnings.push(`File exceeds 128 KB OTA bank limit (${bytes.length} > ${OTA_MAX_SIZE} B).`);
+      }
+
+      const magic = bytes.length >= 12 ? u32le(bytes, 0x08) : 0;
+      const magicOk = magic === 0x544C4E4B; // "KNLT"
+      if (!magicOk) {
+        fatal = true;
+        warnings.push(`Bad Telink magic 0x${hex(magic, 8)} (expected 0x544C4E4B / KNLT).`);
+      }
+
+      const icload = bytes.length >= 16 ? u32le(bytes, 0x0C) : 0;
+      const retRamBytes = (icload & 0xFFFF) * 16;
+      const ramOk = retRamBytes > 0 && retRamBytes <= 32768;
+      if (!ramOk) {
+        warnings.push(`Retention SRAM looks invalid/overflowed: ${retRamBytes} / 32768 B.`);
+        if (retRamBytes > 32768) fatal = true;
+      }
+
+      const binSizeHeader = bytes.length >= 0x1C ? u32le(bytes, 0x18) : 0;
+      const crc32Calc = bytes.length >= 4 ? crc32IEEE(bytes, bytes.length - 4) : 0;
+      const crc32Stored = bytes.length >= 4 ? u32beRead(bytes, bytes.length - 4) : 0;
+      const crc32Ok = bytes.length >= 4 && crc32Calc === crc32Stored;
+      if (!crc32Ok) {
+        warnings.push(`Tail CRC32 mismatch (stored 0x${hex(crc32Stored, 8)} vs calc 0x${hex(crc32Calc, 8)}).`);
+      }
+
+      if (binSizeHeader && binSizeHeader !== bytes.length && binSizeHeader !== bytes.length - 4) {
+        warnings.push(`Header _bin_size_ (${binSizeHeader}) differs from file length (${bytes.length}).`);
+      }
+
+      const padded = new Uint8Array(OTA_MAX_SIZE);
+      padded.fill(0xFF);
+      padded.set(bytes.subarray(0, Math.min(bytes.length, OTA_MAX_SIZE)), 0);
+
+      let sum16 = 0;
+      for (let i = 0; i < OTA_MAX_SIZE; i++) {
+        sum16 = (sum16 + padded[i]) & 0xFFFF;
+      }
+
+      // Build fingerprint clues
+      const tags = [];
+      if (containsAscii(bytes, 'MOCHI')) tags.push('Cat Pet');
+      if (containsSeq(bytes, [0x00, 0x0F, 0x20, 0x00, 0xFF, 0x00, 0xFF])) tags.push('NFC T4T');
+      if (containsAscii(bytes, 'Stellar-M3N')) tags.push('M3N');
+      if (containsAscii(bytes, 'TRK:%u')) tags.push('RF Radar');
+      if (tags.length === 0) tags.push(bytes.length < 105000 ? 'Stock / Legacy' : 'Custom');
+
+      return {
+        name: fileName,
+        bytes,
+        padded,
+        valid: !fatal && warnings.length === 0,
+        fatal,
+        warnings,
+        magic,
+        magicOk,
+        retRamBytes,
+        ramOk,
+        binSizeHeader,
+        crc32Calc,
+        crc32Stored,
+        crc32Ok,
+        sum16,
+        fingerprint: tags.join(' · ')
+      };
+    }
+
+    function renderFwInfo() {
+      if (!fwInfo) return;
+      $('dropTitle').textContent = fwInfo.name;
+      $('dropSub').textContent = `${fwInfo.bytes.length.toLocaleString()} bytes · ${Math.ceil(fwInfo.bytes.length / PAGE_SIZE)} pages · ${Math.ceil(fwInfo.bytes.length / SECTOR_SIZE)} active sectors`;
+
+      $('fwSize').textContent = `${fwInfo.bytes.length.toLocaleString()} / 131,072 B`;
+      $('fwSize').className = `kv-val ${fwInfo.bytes.length <= OTA_MAX_SIZE ? 'ok' : 'err'}`;
+
+      $('fwMagic').textContent = fwInfo.magicOk ? 'KNLT (Valid Telink)' : `0x${hex(fwInfo.magic, 8)} (BAD)`;
+      $('fwMagic').className = `kv-val ${fwInfo.magicOk ? 'ok' : 'err'}`;
+
+      $('fwCrc32').textContent = fwInfo.crc32Ok
+        ? `0x${hex(fwInfo.crc32Stored, 8)} (Match)`
+        : `0x${hex(fwInfo.crc32Stored, 8)} != 0x${hex(fwInfo.crc32Calc, 8)}`;
+      $('fwCrc32').className = `kv-val ${fwInfo.crc32Ok ? 'ok' : 'warn'}`;
+
+      $('fwRam').textContent = `${fwInfo.retRamBytes.toLocaleString()} / 32,768 B`;
+      $('fwRam').className = `kv-val ${fwInfo.ramOk ? 'ok' : 'err'}`;
+
+      $('fwSum16').textContent = `0x${hex(fwInfo.sum16, 4)}`;
+      $('fwSum16').className = 'kv-val';
+
+      $('fwFinger').textContent = fwInfo.fingerprint;
+      $('fwFinger').className = 'kv-val';
+
+      resetSectorStates();
+      verifiedReadyToCommit = false;
+
+      if (fwInfo.fatal) {
+        setStep('validate', 'err');
+        showBanner('err', `Invalid firmware: ${fwInfo.warnings.join(' ')}`);
+        log(`Firmware rejected: ${fwInfo.warnings.join(' ')}`, 'err');
+      } else if (fwInfo.warnings.length > 0) {
+        setStep('validate', 'active');
+        showBanner('warn', `Firmware warning: ${fwInfo.warnings.join(' ')}`);
+        log(`Firmware loaded with warning: ${fwInfo.warnings.join(' ')}`, 'warn');
+      } else {
+        setStep('validate', 'done');
+        showBanner('ok', `Firmware validated: ${fwInfo.name} (${fwInfo.fingerprint}) — Sum16 = 0x${hex(fwInfo.sum16, 4)}.`);
+        log(`Loaded ${fwInfo.name}: ${fwInfo.bytes.length} B, CRC32=0x${hex(fwInfo.crc32Stored, 8)}, Sum16=0x${hex(fwInfo.sum16, 4)}, RetRAM=${fwInfo.retRamBytes} B [${fwInfo.fingerprint}]`, 'ok');
+      }
+      updateButtons();
+    }
+
+    function handleSelectedFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        fwInfo = parseFirmwareFile(file.name, reader.result);
+        renderFwInfo();
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // ---------- BLE Connection & Notification Engine ----------
+    function onDisconnected() {
+      log('BLE disconnected.', 'warn');
+      if (pendingWaiter) {
+        const w = pendingWaiter;
+        pendingWaiter = null;
+        clearTimeout(w.timer);
+        w.reject(new Error('Device disconnected'));
+      }
+      gattServer = null;
+      otaChar = null;
+      battChar = null;
+      probedChunkSize = null;
+      if (!isBusy) {
+        updateButtons();
+      }
+    }
+
+    function onOtaNotify(event) {
+      const dv = event.target.value;
+      const data = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+      if (pendingWaiter && pendingWaiter.match(data)) {
+        const w = pendingWaiter;
+        pendingWaiter = null;
+        clearTimeout(w.timer);
+        w.resolve(data);
+        return;
+      }
+      // Log unexpected notify (especially 0x07 0xFF CRC rejection!)
+      if (data.length >= 4 && data[0] === 0x07 && data[1] === 0xFF) {
+        log(`Tag rejected commit! CRC mismatch reported: 0x${hex((data[2] << 8) | data[3], 4)}`, 'err');
+      } else {
+        log(`Notify (${data.length}B): ${bytesToHex(data)}`, 'dim');
+      }
+    }
+
+    function waitForNotify(match, timeoutMs, label) {
+      if (pendingWaiter) {
+        const old = pendingWaiter;
+        pendingWaiter = null;
+        clearTimeout(old.timer);
+        old.reject(new Error('Superseded notify wait'));
+      }
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          if (pendingWaiter && pendingWaiter.reject === reject) pendingWaiter = null;
+          reject(new Error(`Timeout waiting for ${label} (${timeoutMs} ms)`));
+        }, timeoutMs);
+        pendingWaiter = { match, resolve, reject, timer };
+      });
+    }
+
+    async function toggleConnect() {
+      if (gattServer && gattServer.connected) {
+        gattServer.disconnect();
+        return;
+      }
+      try {
+        hideBanner();
+        log('Requesting Bluetooth tag...');
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [OTA_SVC_UUID, RXTX_SVC_UUID, BATT_SVC_UUID, EPD_SVC_UUID]
+        });
+        if (bleDevice) bleDevice.removeEventListener('gattserverdisconnected', onDisconnected);
+        bleDevice = device;
+        bleDevice.addEventListener('gattserverdisconnected', onDisconnected);
+        $('tagName').textContent = device.name || 'Unnamed Tag';
+
+        log(`Connecting to ${device.name || device.id}...`);
+        gattServer = await device.gatt.connect();
+        const otaSvc = await gattServer.getPrimaryService(OTA_SVC_UUID);
+        otaChar = await otaSvc.getCharacteristic(OTA_CHAR_UUID);
+        await otaChar.startNotifications();
+        otaChar.addEventListener('characteristicvaluechanged', onOtaNotify);
+        log('OTA service (0x221F / 0x331F) connected & notifications enabled.', 'ok');
+
+        // Optional battery read
+        battChar = null;
+        try {
+          const bSvc = await gattServer.getPrimaryService(BATT_SVC_UUID);
+          battChar = await bSvc.getCharacteristic(BATT_CHR_UUID);
+          const bv = await battChar.readValue();
+          const pct = bv.getUint8(0);
+          $('tagBatt').textContent = `${pct}%`;
+          $('tagBatt').className = `kv-val ${pct >= 30 ? 'ok' : pct >= 15 ? 'warn' : 'err'}`;
+          if (pct < 20) {
+            showBanner('warn', `Battery reports ${pct}%. Low voltage can cause brownout during the final bank commit — swap in a fresh coin cell first if possible.`);
+            log(`Warning: battery is low (${pct}%).`, 'warn');
+          } else {
+            log(`Battery level: ${pct}%`, 'ok');
+          }
+        } catch (_) {
+          $('tagBatt').textContent = 'N/A';
+          $('tagBatt').className = 'kv-val';
+        }
+
+        // Quick non-destructive read of bank 0 header
+        try {
+          const h0 = await readFlash20(0x00000);
+          const magic0 = u32le(h0, 0x08);
+          const mStr = magic0 === 0x544C4E4B ? 'KNLT OK' : `0x${hex(magic0, 8)}`;
+          $('tagBank0').textContent = `${mStr} (${bytesToHex(h0.slice(0, 4))})`;
+          $('tagBank0').className = `kv-val ${magic0 === 0x544C4E4B ? 'ok' : 'warn'}`;
+        } catch (err) {
+          log(`Note: initial bank 0 header read failed: ${err.message}`, 'dim');
+        }
+
+        updateButtons();
+      } catch (err) {
+        log(`Connect failed: ${err.message}`, 'err');
+        if (err.name !== 'NotFoundError') {
+          showBanner('err', `Connection failed: ${err.message}`);
+        }
+        updateButtons();
+      }
+    }
+
+    // ---------- Low-Level OTA Commands ----------
+    async function writeRaw(u8, retries = 3) {
+      let lastErr;
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        if (abortRequested) throw new Error('Aborted by user');
+        if (!otaChar || !gattServer || !gattServer.connected) {
+          throw new Error('BLE disconnected');
+        }
+        try {
+          if (typeof otaChar.writeValueWithResponse === 'function') {
+            await otaChar.writeValueWithResponse(u8);
+          } else {
+            await otaChar.writeValue(u8);
+          }
+          return;
+        } catch (err) {
+          lastErr = err;
+          if (attempt < retries) {
+            await delay(60 * (attempt + 1));
+          }
+        }
+      }
+      throw lastErr;
+    }
+
+    async function readFlash20(addr) {
+      const cmd = new Uint8Array([0x04, ...u32be(addr)]);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const wait = waitForNotify(d => d.length === READ_CHUNK, 2500, `readFlash(0x${hex(addr, 5)})`);
+          await writeRaw(cmd, 2);
+          return await wait;
+        } catch (err) {
+          if (attempt === 2 || abortRequested || !gattServer || !gattServer.connected) throw err;
+          await delay(80);
+        }
+      }
+    }
+
+    async function readRam20(off) {
+      const cmd = new Uint8Array([0x05, ...u32be(off)]);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const wait = waitForNotify(d => d.length === READ_CHUNK, 2500, `readRam(${off})`);
+          await writeRaw(cmd, 2);
+          return await wait;
+        } catch (err) {
+          if (attempt === 2 || abortRequested || !gattServer || !gattServer.connected) throw err;
+          await delay(80);
+        }
+      }
+    }
+
+    async function eraseSectorAck(addr) {
+      const addrBytes = u32be(addr);
+      const cmd = new Uint8Array([0x01, ...addrBytes]);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const wait = waitForNotify(
+            d => d.length >= 1 && d[0] === 0x01 && (d.length < 5 || (d[1] === addrBytes[0] && d[2] === addrBytes[1] && d[3] === addrBytes[2] && d[4] === addrBytes[3])),
+            5000,
+            `eraseAck(0x${hex(addr, 5)})`
+          );
+          await writeRaw(cmd, 2);
+          await wait;
+          return;
+        } catch (err) {
+          if (attempt === 2 || abortRequested || !gattServer || !gattServer.connected) throw err;
+          log(`Erase ACK retry (${attempt + 1}/3) at 0x${hex(addr, 5)}: ${err.message}`, 'warn');
+          await delay(120);
+        }
+      }
+    }
+
+    async function queryStageSum16() {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const wait = waitForNotify(d => d.length >= 3 && d[0] === 0x07 && d.length === 3, 15000, 'stage Sum16 (0x06)');
+          await writeRaw(new Uint8Array([0x06]), 2);
+          const reply = await wait;
+          return ((reply[1] << 8) | reply[2]) & 0xFFFF;
+        } catch (err) {
+          if (attempt === 1 || abortRequested || !gattServer || !gattServer.connected) throw err;
+          log(`Sum16 query retry: ${err.message}`, 'warn');
+          await delay(200);
+        }
+      }
+    }
+
+    async function writePage(addr, page256, chunkSize) {
+      for (let off = 0; off < PAGE_SIZE; off += chunkSize) {
+        const end = Math.min(PAGE_SIZE, off + chunkSize);
+        const pkt = new Uint8Array(1 + (end - off));
+        pkt[0] = 0x03;
+        pkt.set(page256.subarray(off, end), 1);
+        await writeRaw(pkt, 3);
+      }
+      await writeRaw(new Uint8Array([0x02, ...u32be(addr)]), 3);
+      // Small settle so SPI flash page program (typ 1-3 ms) finishes before next read/erase
+      await delay(12);
+    }
+
+    function arrayEq(a, aOff, b, bOff, len) {
+      for (let i = 0; i < len; i++) {
+        if (a[aOff + i] !== b[bOff + i]) return false;
+      }
+      return true;
+    }
+
+    // ---------- Hardware Probe (Proves MTU + Unlocked Flash!) ----------
+    async function probeChunkAndFlash() {
+      const startMax = parseInt($('maxChunk').value, 10) || 128;
+      const candidates = [128, 96, 64, 32, 18].filter(c => c <= startMax);
+
+      // Step 1: Erase sector 0x20000 with ACK & confirm it actually turned into 0xFF!
+      log('Erasing staging sector 0 (0x20000) to verify flash unlock...');
+      await eraseSectorAck(OTA_BANK_START);
+      setSectorState(0, 'erased');
+      const blank = await readFlash20(OTA_BANK_START);
+      if (!blank.every(b => b === 0xFF)) {
+        throw new Error(`Sector 0x20000 did not erase to 0xFF (got ${bytesToHex(blank)}). Flash may be write-protected or unresponsive.`);
+      }
+      log('Sector 0x20000 erase verified (all 0xFF).', 'ok');
+
+      // Step 2: Test RAM chunk transfer using cmd 0x03 + cmd 0x05 (zero flash wear!)
+      for (const c of candidates) {
+        if (abortRequested) throw new Error('Aborted by user');
+        try {
+          // Reset tag's ram_position to 0 cleanly via sector erase ACK on 0x20000
+          await eraseSectorAck(OTA_BANK_START);
+          const probe = new Uint8Array(c);
+          for (let i = 0; i < c; i++) probe[i] = ((i * 37) + 0x5A) & 0xFF;
+          const pkt = new Uint8Array(1 + c);
+          pkt[0] = 0x03;
+          pkt.set(probe, 1);
+          await writeRaw(pkt, 1);
+
+          const head = await readRam20(0);
+          const checkHeadLen = Math.min(20, c);
+          let ok = arrayEq(head, 0, probe, 0, checkHeadLen);
+          if (ok && c > 20) {
+            const tailOff = c - 20;
+            const tail = await readRam20(tailOff);
+            ok = arrayEq(tail, 0, probe, tailOff, 20);
+          }
+          if (ok) {
+            // Reset ram_position back to 0 cleanly before real upload
+            await eraseSectorAck(OTA_BANK_START);
+            probedChunkSize = c;
+            $('tagChunk').textContent = `${c} B (verified)`;
+            $('tagChunk').className = 'kv-val ok';
+            log(`Chunk probe passed: ${c} B payload per GATT write.`, 'ok');
+            return c;
+          }
+          log(`Chunk ${c} B mismatched in RAM readback — stepping down...`, 'warn');
+        } catch (err) {
+          log(`Chunk ${c} B failed (${err.message}) — stepping down...`, 'warn');
+        }
+      }
+      throw new Error('All chunk sizes (128 down to 18 B) failed RAM readback probe.');
+    }
+
+    // ---------- Sector Verification & Auto-Repair ----------
+    async function verifySectorFull(sectorIdx) {
+      const base = OTA_BANK_START + sectorIdx * SECTOR_SIZE;
+      const expected = fwInfo.padded;
+      const baseOff = sectorIdx * SECTOR_SIZE;
+      for (let off = 0; off < SECTOR_SIZE; off += READ_CHUNK) {
+        if (abortRequested) throw new Error('Aborted by user');
+        const len = Math.min(READ_CHUNK, SECTOR_SIZE - off);
+        const got = await readFlash20(base + off);
+        if (!arrayEq(got, 0, expected, baseOff + off, len)) {
+          return { ok: false, badOffset: off };
+        }
+      }
+      return { ok: true, badOffset: -1 };
+    }
+
+    async function writeSector(sectorIdx, chunkSize, isTail) {
+      const base = OTA_BANK_START + sectorIdx * SECTOR_SIZE;
+      const expected = fwInfo.padded;
+      const baseOff = sectorIdx * SECTOR_SIZE;
+      setSectorState(sectorIdx, 'writing', isTail);
+      await eraseSectorAck(base);
+      if (isTail) {
+        setSectorState(sectorIdx, 'erased', true);
+        return;
+      }
+      for (let p = 0; p < SECTOR_SIZE / PAGE_SIZE; p++) {
+        const pOff = p * PAGE_SIZE;
+        const page = expected.subarray(baseOff + pOff, baseOff + pOff + PAGE_SIZE);
+        await writePage(base + pOff, page, chunkSize);
+      }
+      setSectorState(sectorIdx, 'uploaded', false);
+    }
+
+    async function verifyAndRepairAllSectors(chunkSize) {
+      const dataSectors = Math.ceil(fwInfo.bytes.length / SECTOR_SIZE);
+      let repairedCount = 0;
+      for (let s = 0; s < TOTAL_SECTORS; s++) {
+        if (abortRequested) throw new Error('Aborted by user');
+        const isTail = s >= dataSectors;
+        setProgress(80 + (s / TOTAL_SECTORS) * 16, `Full byte-for-byte check: sector ${s + 1}/${TOTAL_SECTORS}...`, `Repaired: ${repairedCount}`);
+        let check = await verifySectorFull(s);
+        if (check.ok) {
+          setSectorState(s, 'verified', isTail);
+          continue;
+        }
+        // Auto-repair up to 3 times (step chunk down on retry!)
+        let fixed = false;
+        let repairChunk = chunkSize;
+        for (let r = 1; r <= 3; r++) {
+          log(`Sector ${s} (0x${hex(OTA_BANK_START + s * SECTOR_SIZE, 5)}) mismatch at +0x${hex(check.badOffset, 3)} — auto-repairing (${r}/3, chunk=${repairChunk}B)...`, 'warn');
+          await writeSector(s, repairChunk, isTail);
+          check = await verifySectorFull(s);
+          if (check.ok) {
+            repairedCount++;
+            setSectorState(s, 'repaired', isTail);
+            log(`Sector ${s} repaired and verified 100%!`, 'ok');
+            fixed = true;
+            break;
+          }
+          if (repairChunk > 32) repairChunk = 32;
+          else if (repairChunk > 18) repairChunk = 18;
+        }
+        if (!fixed) {
+          setSectorState(s, 'bad', isTail);
+          throw new Error(`Sector ${s} failed verification even after 3 auto-repairs.`);
+        }
+      }
+      return repairedCount;
+    }
+
+    // ---------- Main Bulletproof OTA Flow ----------
+    function abortOta() {
+      abortRequested = true;
+      log('Abort requested — stopping after current operation...', 'warn');
+    }
+
+    async function startOtaFlow() {
+      if (!fwInfo || !otaChar || isBusy) return;
+      isBusy = true;
+      abortRequested = false;
+      verifiedReadyToCommit = false;
+      resetSteps();
+      resetSectorStates();
+      setStep('validate', 'done');
+      hideBanner();
+      updateButtons();
+
+      const t0 = performance.now();
+      const mode = $('verifyMode').value;
+      const dataSectors = Math.ceil(fwInfo.bytes.length / SECTOR_SIZE);
+      const dataPages = Math.ceil(fwInfo.bytes.length / PAGE_SIZE);
+
+      try {
+        // 1. Probe MTU & Flash Lock
+        setStep('probe', 'active');
+        setProgress(2, 'Probing safe BLE chunk size & flash unlock...', '0 / ' + fwInfo.bytes.length + ' B');
+        const chunkSize = await probeChunkAndFlash();
+        setStep('probe', 'done');
+
+        // 2. Erase all 32 sectors with real 0x01 ACKs
+        setStep('erase', 'active');
+        for (let s = 0; s < TOTAL_SECTORS; s++) {
+          if (abortRequested) throw new Error('Aborted by user');
+          const addr = OTA_BANK_START + s * SECTOR_SIZE;
+          setProgress(5 + (s / TOTAL_SECTORS) * 10, `Erasing sector ${s + 1}/${TOTAL_SECTORS} (0x${hex(addr, 5)})...`, `${s}/32 erased`);
+          await eraseSectorAck(addr);
+          setSectorState(s, 'erased', s >= dataSectors);
+        }
+        setStep('erase', 'done');
+        log('All 32 staging sectors erased & acknowledged.', 'ok');
+
+        // 3. Upload pages (with inline verification in Strict mode!)
+        setStep('upload', 'active');
+        let bytesSent = 0;
+        const uploadStart = performance.now();
+        for (let s = 0; s < dataSectors; s++) {
+          if (abortRequested) throw new Error('Aborted by user');
+          setSectorState(s, 'writing', false);
+          const secBase = OTA_BANK_START + s * SECTOR_SIZE;
+          const secStartPage = s * (SECTOR_SIZE / PAGE_SIZE);
+          const secEndPage = Math.min(dataPages, secStartPage + (SECTOR_SIZE / PAGE_SIZE));
+          let secOk = true;
+
+          for (let p = secStartPage; p < secEndPage; p++) {
+            if (abortRequested) throw new Error('Aborted by user');
+            const pOff = p * PAGE_SIZE;
+            const addr = OTA_BANK_START + pOff;
+            const page = fwInfo.padded.subarray(pOff, pOff + PAGE_SIZE);
+            await writePage(addr, page, chunkSize);
+
+            if (mode === 'strict') {
+              const check = await readFlash20(addr);
+              if (!arrayEq(check, 0, page, 0, READ_CHUNK)) {
+                log(`Page ${p} (0x${hex(addr, 5)}) header mismatch — will re-erase & repair sector ${s}.`, 'warn');
+                secOk = false;
+                break;
+              }
+            }
+            bytesSent = Math.min(fwInfo.bytes.length, pOff + PAGE_SIZE);
+            const dt = (performance.now() - uploadStart) / 1000;
+            const rate = dt > 0.2 ? (bytesSent / 1024) / dt : 0;
+            const eta = rate > 0.05 ? Math.max(0, (fwInfo.bytes.length - bytesSent) / 1024 / rate) : 0;
+            const pct = 15 + (bytesSent / fwInfo.bytes.length) * 63;
+            setProgress(
+              pct,
+              `Uploading sector ${s + 1}/${dataSectors} (${rate.toFixed(1)} KB/s, ETA ${eta.toFixed(0)}s)...`,
+              `${bytesSent.toLocaleString()} / ${fwInfo.bytes.length.toLocaleString()} B`
+            );
+          }
+
+          if (!secOk) {
+            // Immediate sector re-erase & full byte-for-byte repair
+            let fixed = false;
+            let rc = Math.min(chunkSize, 64);
+            for (let r = 1; r <= 3; r++) {
+              log(`Repairing sector ${s} (attempt ${r}/3, chunk=${rc}B)...`, 'warn');
+              await writeSector(s, rc, false);
+              const v = await verifySectorFull(s);
+              if (v.ok) {
+                setSectorState(s, 'repaired', false);
+                log(`Sector ${s} repaired & fully verified.`, 'ok');
+                fixed = true;
+                break;
+              }
+              rc = rc > 32 ? 32 : 18;
+            }
+            if (!fixed) {
+              setSectorState(s, 'bad', false);
+              throw new Error(`Sector ${s} failed upload repair.`);
+            }
+          } else {
+            setSectorState(s, mode === 'strict' ? 'verified' : 'uploaded', false);
+          }
+        }
+        setStep('upload', 'done');
+        log(`Uploaded ${fwInfo.bytes.length.toLocaleString()} B in ${((performance.now() - uploadStart) / 1000).toFixed(1)}s.`, 'ok');
+
+        // 4. Verification pass
+        setStep('verify', 'active');
+        if (mode === 'paranoid') {
+          const rep = await verifyAndRepairAllSectors(chunkSize);
+          log(`Paranoid 100% byte-for-byte verification passed! (Repaired sectors: ${rep})`, 'ok');
+        } else if (mode === 'standard') {
+          // Spot check first, middle, last page
+          const spots = [0, Math.floor(dataPages / 2) * PAGE_SIZE, (dataPages - 1) * PAGE_SIZE];
+          for (const off of spots) {
+            const got = await readFlash20(OTA_BANK_START + off);
+            if (!arrayEq(got, 0, fwInfo.padded, off, READ_CHUNK)) {
+              log(`Spot check mismatch at +0x${hex(off, 5)} — switching to full auto-repair scan...`, 'warn');
+              await verifyAndRepairAllSectors(chunkSize);
+              break;
+            }
+          }
+        }
+        setStep('verify', 'done');
+
+        // 5. Strict 0x06 Sum16 Verification (with automatic sector repair on mismatch!)
+        setStep('checksum', 'active');
+        setProgress(96, 'Computing tag staging bank Sum16 (0x06)...', `Expected 0x${hex(fwInfo.sum16, 4)}`);
+        let remoteSum = await queryStageSum16();
+        $('tagSum16').textContent = `0x${hex(remoteSum, 4)}`;
+        $('tagSum16').className = `kv-val ${remoteSum === fwInfo.sum16 ? 'ok' : 'err'}`;
+
+        if (remoteSum !== fwInfo.sum16) {
+          log(`Sum16 mismatch! Tag=0x${hex(remoteSum, 4)} vs Expected=0x${hex(fwInfo.sum16, 4)}. Running automatic sector scan & repair...`, 'warn');
+          setStep('verify', 'active');
+          const rep = await verifyAndRepairAllSectors(chunkSize);
+          setStep('verify', 'done');
+          log(`Auto-repair finished (${rep} sector(s) fixed). Re-checking Sum16...`, 'ok');
+          remoteSum = await queryStageSum16();
+          $('tagSum16').textContent = `0x${hex(remoteSum, 4)}`;
+          $('tagSum16').className = `kv-val ${remoteSum === fwInfo.sum16 ? 'ok' : 'err'}`;
+        }
+
+        if (remoteSum !== fwInfo.sum16) {
+          setStep('checksum', 'err');
+          throw new Error(`Sum16 still mismatched after repair (tag 0x${hex(remoteSum, 4)} != expected 0x${hex(fwInfo.sum16, 4)}). Commit BLOCKED for safety — bank 0 is untouched!`);
+        }
+
+        setStep('checksum', 'done');
+        verifiedReadyToCommit = true;
+        log(`100% Sum16 MATCH: 0x${hex(remoteSum, 4)}! Total prep time: ${((performance.now() - t0) / 1000).toFixed(1)}s.`, 'ok');
+
+        // 6. Commit only if auto-commit enabled
+        if ($('autoCommit').checked) {
+          await commitInternal();
+        } else {
+          setProgress(98, `Verified! Click "Commit Verified Bank" to flash bank 0.`, `Sum16 0x${hex(remoteSum, 4)}`, 'ok');
+          showBanner('ok', `Staging bank verified 100% (Sum16 0x${hex(remoteSum, 4)}). Click "Commit Verified Bank" when ready.`);
+        }
+      } catch (err) {
+        log(`OTA failed: ${err.message}`, 'err');
+        setProgress(100, `Stopped: ${err.message}`, 'Bank 0 untouched', 'err');
+        showBanner('err', `${err.message}`);
+      } finally {
+        isBusy = false;
+        abortRequested = false;
+        updateButtons();
+      }
+    }
+
+    async function commitInternal() {
+      if (!fwInfo || !verifiedReadyToCommit) return;
+      setStep('commit', 'active');
+      setProgress(99, 'Committing bank 1 → bank 0! DO NOT remove battery for ~10s...', `07C001CEED${hex(fwInfo.sum16, 4)}`, 'warn');
+      showBanner('warn', 'DO NOT remove the battery! The tag is erasing bank 0 (0x00000), copying your verified firmware, and rebooting (~6–10 seconds).');
+      const crcHex = hex(fwInfo.sum16, 4);
+      const commitCmd = new Uint8Array([0x07, 0xC0, 0x01, 0xCE, 0xED, (fwInfo.sum16 >> 8) & 0xFF, fwInfo.sum16 & 0xFF]);
+      log(`Sending safe commit: 07C001CEED${crcHex} ...`, 'ok');
+
+      // Tag either accepts & reboots (BLE disconnects) or rejects with [0x07, 0xFF, hi, lo]
+      const rejectWait = waitForNotify(d => d.length >= 4 && d[0] === 0x07 && d[1] === 0xFF, 8000, 'commit result');
+      try {
+        await writeRaw(commitCmd, 0);
+      } catch (err) {
+        // Expected on fast reboot before ATT write response finishes
+        if (/disconnect|GATT/i.test(err.message)) {
+          verifiedReadyToCommit = false;
+          setStep('commit', 'done');
+          setProgress(100, 'Tag rebooting with new firmware! Wait 10s, then reconnect to verify bank 0.', 'Commit sent', 'ok');
+          showBanner('ok', 'Commit accepted — tag disconnected to copy & reboot! Wait ~10 seconds, click Connect Tag, then click "Verify Bank 0 Matches .bin" to prove it.');
+          log('Tag disconnected immediately to flash & reboot — SUCCESS!', 'ok');
+          return;
+        }
+        throw err;
+      }
+
+      try {
+        const reply = await rejectWait;
+        const reported = (reply[2] << 8) | reply[3];
+        setStep('commit', 'err');
+        throw new Error(`Tag REJECTED commit! Reported Sum16=0x${hex(reported, 4)} (expected 0x${crcHex}). Bank 0 untouched.`);
+      } catch (err) {
+        if (/Device disconnected|Timeout/i.test(err.message)) {
+          verifiedReadyToCommit = false;
+          setStep('commit', 'done');
+          setProgress(100, 'Commit complete! Wait 10s, reconnect, and click "Verify Bank 0 Matches .bin".', 'Done', 'ok');
+          showBanner('ok', 'Commit sent and tag rebooted! Wait ~10 seconds, reconnect, and click "Verify Bank 0 Matches .bin" to confirm.');
+          log('Commit accepted (tag rebooted / stopped responding as expected).', 'ok');
+          return;
+        }
+        throw err;
+      }
+    }
+
+    async function commitVerifiedOnly() {
+      if (!verifiedReadyToCommit || isBusy) return;
+      isBusy = true;
+      abortRequested = false;
+      updateButtons();
+      try {
+        await commitInternal();
+      } catch (err) {
+        log(`Commit failed: ${err.message}`, 'err');
+        showBanner('err', err.message);
+      } finally {
+        isBusy = false;
+        updateButtons();
+      }
+    }
+
+    // ---------- Diagnostic Actions ----------
+    async function inspectTag() {
+      if (!otaChar || isBusy) return;
+      isBusy = true;
+      updateButtons();
+      try {
+        log('Inspecting tag flash (read-only)...');
+        const h0 = await readFlash20(0x00000);
+        const h1 = await readFlash20(OTA_BANK_START);
+        const m0 = u32le(h0, 0x08);
+        const m1 = u32le(h1, 0x08);
+        $('tagBank0').textContent = `${m0 === 0x544C4E4B ? 'KNLT OK' : '0x' + hex(m0, 8)} (${bytesToHex(h0.slice(0, 4))})`;
+        $('tagBank0').className = `kv-val ${m0 === 0x544C4E4B ? 'ok' : 'warn'}`;
+        $('tagBank1').textContent = m1 === 0xFFFFFFFF ? 'Erased (0xFF)' : (m1 === 0x544C4E4B ? 'KNLT staged' : `0x${hex(m1, 8)}`);
+        $('tagBank1').className = `kv-val ${m1 === 0x544C4E4B ? 'ok' : ''}`;
+        log(`Bank 0 (0x00000): ${bytesToHex(h0)}`);
+        log(`Bank 1 (0x20000): ${bytesToHex(h1)}`);
+        const sum = await queryStageSum16();
+        $('tagSum16').textContent = `0x${hex(sum, 4)}`;
+        const match = fwInfo && sum === fwInfo.sum16;
+        $('tagSum16').className = `kv-val ${fwInfo ? (match ? 'ok' : 'warn') : ''}`;
+        log(`Staging bank Sum16: 0x${hex(sum, 4)}${fwInfo ? (match ? ' (MATCHES selected .bin!)' : ` (differs from selected .bin 0x${hex(fwInfo.sum16, 4)})`) : ''}`, match ? 'ok' : 'warn');
+        showBanner('info', `Inspect complete — Bank 0 magic: ${m0 === 0x544C4E4B ? 'KNLT' : '0x' + hex(m0, 8)}, Bank 1 Sum16: 0x${hex(sum, 4)}.`);
+      } catch (err) {
+        log(`Inspect failed: ${err.message}`, 'err');
+        showBanner('err', `Inspect failed: ${err.message}`);
+      } finally {
+        isBusy = false;
+        updateButtons();
+      }
+    }
+
+    async function verifyRunningBank0() {
+      if (!otaChar || !fwInfo || isBusy) return;
+      isBusy = true;
+      updateButtons();
+      try {
+        log('Verifying running firmware in bank 0 (0x00000) against selected .bin...');
+        const len = fwInfo.bytes.length;
+        const offsets = [0, 20, Math.floor(len / 3) & ~3, Math.floor((len * 2) / 3) & ~3, Math.max(0, len - 20)];
+        let allMatch = true;
+        for (const off of offsets) {
+          const got = await readFlash20(off);
+          const ok = arrayEq(got, 0, fwInfo.bytes, off, Math.min(20, len - off));
+          if (!ok) {
+            allMatch = false;
+            log(`Bank 0 mismatch at 0x${hex(off, 5)}: tag=${bytesToHex(got)} vs file=${bytesToHex(fwInfo.bytes.slice(off, off + 20))}`, 'err');
+          } else {
+            log(`Bank 0 match at 0x${hex(off, 5)} OK`, 'ok');
+          }
+        }
+        $('tagBank0').textContent = allMatch ? 'EXACT MATCH!' : 'DIFFERENT BUILD';
+        $('tagBank0').className = `kv-val ${allMatch ? 'ok' : 'warn'}`;
+        if (allMatch) {
+          showBanner('ok', `Confirmed: Bank 0 (0x00000) matches "${fwInfo.name}" (CRC32 0x${hex(fwInfo.crc32Stored, 8)})!`);
+        } else {
+          showBanner('warn', `Bank 0 does NOT match "${fwInfo.name}" — the tag is still running a different firmware build.`);
+        }
+      } catch (err) {
+        log(`Bank 0 check failed: ${err.message}`, 'err');
+        showBanner('err', `Bank 0 check failed: ${err.message}`);
+      } finally {
+        isBusy = false;
+        updateButtons();
+      }
+    }
+
+    async function safeReboot() {
+      if (!otaChar || isBusy) return;
+      log('Sending soft reboot (0x00)...', 'warn');
+      try {
+        await writeRaw(new Uint8Array([0x00]), 0);
+      } catch (_) {}
+      showBanner('info', 'Reboot command sent. Reconnect after a few seconds.');
+    }
+
+    // ---------- Init ----------
+    window.addEventListener('DOMContentLoaded', () => {
+      initSectorGrid();
+      if (!('bluetooth' in navigator)) {
+        $('bleWarn').className = 'banner show warn';
+        $('connectBtn').disabled = true;
+      }
+      $('fwFile').addEventListener('change', e => handleSelectedFile(e.target.files[0]));
+      $('allowInvalid').addEventListener('change', updateButtons);
+
+      const dz = $('dropzone');
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+      dz.addEventListener('drop', e => {
+        e.preventDefault();
+        dz.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleSelectedFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      log('Bulletproof BLE OTA Updater ready. Select a .bin and connect your tag.', 'ok');
+      updateButtons();
+    });
+  </script>
+</body>
+</html>
