@@ -26,9 +26,7 @@ static const u8 adv_data[] = {
 static u8 mac_public[6];
 static u8 ble_connected = 0;
 static u8 ota_fast_mode = 0;
-static u8 conn_blink_pending = 0;
 static u32 last_blink_tick = 0;
-static u32 last_batt_tick = 0;
 
 static u8 blt_rxfifo_b[64 * 8] = {0};
 my_fifo_t blt_rxfifo = {
@@ -64,8 +62,7 @@ _attribute_ram_code_ static void bootstrap_on_connect(u8 e, u8 *p, int n)
 	(void)e; (void)p; (void)n;
 	ble_connected = 1;
 	ota_fast_mode = 0;
-	conn_blink_pending = 1;
-	bls_l2cap_requestConnParamUpdate(6, 8, 0, 2000);
+	// Defer fast conn-param update until first OTA write so host GATT discovery never stalls
 }
 
 _attribute_ram_code_ static void bootstrap_on_disconnect(u8 e, u8 *p, int n)
@@ -73,7 +70,6 @@ _attribute_ram_code_ static void bootstrap_on_disconnect(u8 e, u8 *p, int n)
 	(void)e; (void)p; (void)n;
 	ble_connected = 0;
 	ota_fast_mode = 0;
-	conn_blink_pending = 0;
 }
 
 _attribute_ram_code_ int bootstrap_ota_write(void *p)
@@ -134,7 +130,7 @@ static void init_bootstrap_ble(void)
 	bls_app_registerEventCallback(BLT_EV_FLAG_TERMINATE, &bootstrap_on_disconnect);
 
 	blc_ll_initPowerManagement_module();
-	bls_pm_setSuspendMask(SUSPEND_ADV | SUSPEND_CONN);
+	bls_pm_setSuspendMask(SUSPEND_ADV);
 	blc_att_setRxMtuSize(250);
 }
 
@@ -159,7 +155,6 @@ _attribute_ram_code_ int main(void)
 	led_blink_pulse(LED_COLOR_GREEN, 50000);
 
 	last_blink_tick = clock_time();
-	last_batt_tick = last_blink_tick;
 
 	wd_set_interval_ms(15000, CLOCK_SYS_CLOCK_1MS);
 	wd_clear();
@@ -172,26 +167,14 @@ _attribute_ram_code_ int main(void)
 		wd_clear();
 		blt_sdk_main_loop();
 
-		if (conn_blink_pending)
-		{
-			conn_blink_pending = 0;
-			led_blink_pulse(LED_COLOR_BLUE, 40000);
-		}
-
-		if (!ota_fast_mode && clock_time_exceed(last_batt_tick, 30u * 1000u * 1000u))
-		{
-			last_batt_tick = clock_time();
-			update_battery();
-		}
-
-		// Gentle status blink every 3 s while idle (blue = advertising, green = connected)
-		if (!ota_fast_mode && clock_time_exceed(last_blink_tick, 3u * 1000u * 1000u))
+		if (!ble_connected && clock_time_exceed(last_blink_tick, 3u * 1000u * 1000u))
 		{
 			last_blink_tick = clock_time();
-			led_blink_pulse(ble_connected ? LED_COLOR_GREEN : LED_COLOR_BLUE, 12000);
+			led_blink_pulse(LED_COLOR_BLUE, 12000);
 		}
 
-		bls_pm_setSuspendMask(SUSPEND_ADV | SUSPEND_CONN);
+		// Stay wide awake while connected so GATT discovery and OTA never drop packets
+		bls_pm_setSuspendMask(ble_connected ? SUSPEND_DISABLE : SUSPEND_ADV);
 		wd_clear();
 	}
 }

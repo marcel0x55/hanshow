@@ -985,11 +985,17 @@
         bleDevice.addEventListener('gattserverdisconnected', onDisconnected);
         $('tagName').textContent = device.name || 'Unnamed Tag';
 
+        const withTimeout = (promise, ms, label) => new Promise((resolve, reject) => {
+          const t = setTimeout(() => reject(new Error(`Timed out during ${label} (${ms / 1000}s). If this tag previously ran a different firmware (e.g. ESL_XXXXXX), forget/unpair it in OS Bluetooth settings or toggle Bluetooth off/on and retry.`)), ms);
+          promise.then(v => { clearTimeout(t); resolve(v); }, e => { clearTimeout(t); reject(e); });
+        });
+
         log(`Connecting to ${device.name || device.id}...`);
-        gattServer = await device.gatt.connect();
-        const otaSvc = await gattServer.getPrimaryService(OTA_SVC_UUID);
-        otaChar = await otaSvc.getCharacteristic(OTA_CHAR_UUID);
-        await otaChar.startNotifications();
+        gattServer = await withTimeout(device.gatt.connect(), 15000, 'GATT connect');
+        log('GATT connected — discovering OTA service (0x221F)...');
+        const otaSvc = await withTimeout(gattServer.getPrimaryService(OTA_SVC_UUID), 10000, 'getPrimaryService(0x221F)');
+        otaChar = await withTimeout(otaSvc.getCharacteristic(OTA_CHAR_UUID), 10000, 'getCharacteristic(0x331F)');
+        await withTimeout(otaChar.startNotifications(), 10000, 'startNotifications');
         otaChar.addEventListener('characteristicvaluechanged', onOtaNotify);
         log('OTA service (0x221F / 0x331F) connected & notifications enabled.', 'ok');
 
