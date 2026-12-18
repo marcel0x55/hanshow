@@ -1120,12 +1120,12 @@
       }
     }
 
-    async function writePage(addr, page256, chunkSize) {
-      for (let off = 0; off < PAGE_SIZE; off += chunkSize) {
-        const end = Math.min(PAGE_SIZE, off + chunkSize);
+    async function writePage(addr, pageData, chunkSize) {
+      for (let off = 0; off < pageData.length; off += chunkSize) {
+        const end = Math.min(pageData.length, off + chunkSize);
         const pkt = new Uint8Array(1 + (end - off));
         pkt[0] = 0x03;
-        pkt.set(page256.subarray(off, end), 1);
+        pkt.set(pageData.subarray(off, end), 1);
         await writeRaw(pkt, 3);
       }
       await writeRaw(new Uint8Array([0x02, ...u32be(addr)]), 3);
@@ -1138,6 +1138,12 @@
         if (a[aOff + i] !== b[bOff + i]) return false;
       }
       return true;
+    }
+
+    function slicePageForWrite(pOff) {
+      const rem = fwInfo.bytes.length - pOff;
+      if (rem <= 0) return null;
+      return fwInfo.bytes.subarray(pOff, pOff + Math.min(PAGE_SIZE, rem));
     }
 
     // ---------- Hardware Probe (Proves MTU + Unlocked Flash!) ----------
@@ -1203,15 +1209,19 @@
         const len = Math.min(READ_CHUNK, SECTOR_SIZE - off);
         const got = await readFlash20(base + off);
         if (!arrayEq(got, 0, expected, baseOff + off, len)) {
-          return { ok: false, badOffset: off };
+          return {
+            ok: false,
+            badOffset: off,
+            gotHex: bytesToHex(got.subarray(0, len)),
+            expHex: bytesToHex(expected.subarray(baseOff + off, baseOff + off + len))
+          };
         }
       }
-      return { ok: true, badOffset: -1 };
+      return { ok: true, badOffset: -1, gotHex: '', expHex: '' };
     }
 
     async function writeSector(sectorIdx, chunkSize, isTail) {
       const base = OTA_BANK_START + sectorIdx * SECTOR_SIZE;
-      const expected = fwInfo.padded;
       const baseOff = sectorIdx * SECTOR_SIZE;
       setSectorState(sectorIdx, 'writing', isTail);
       await eraseSectorAck(base);
@@ -1220,9 +1230,10 @@
         return;
       }
       for (let p = 0; p < SECTOR_SIZE / PAGE_SIZE; p++) {
-        const pOff = p * PAGE_SIZE;
-        const page = expected.subarray(baseOff + pOff, baseOff + pOff + PAGE_SIZE);
-        await writePage(base + pOff, page, chunkSize);
+        const pOff = baseOff + p * PAGE_SIZE;
+        const page = slicePageForWrite(pOff);
+        if (!page) break;
+        await writePage(base + p * PAGE_SIZE, page, chunkSize);
       }
       setSectorState(sectorIdx, 'uploaded', false);
     }
@@ -1243,7 +1254,7 @@
         let fixed = false;
         let repairChunk = chunkSize;
         for (let r = 1; r <= 3; r++) {
-          log(`Sector ${s} (0x${hex(OTA_BANK_START + s * SECTOR_SIZE, 5)}) mismatch at +0x${hex(check.badOffset, 3)} — auto-repairing (${r}/3, chunk=${repairChunk}B)...`, 'warn');
+          log(`Sector ${s} (0x${hex(OTA_BANK_START + s * SECTOR_SIZE, 5)}) mismatch at +0x${hex(check.badOffset, 3)} [got ${check.gotHex} vs exp ${check.expHex}] — auto-repairing (${r}/3, chunk=${repairChunk}B)...`, 'warn');
           await writeSector(s, repairChunk, isTail);
           check = await verifySectorFull(s);
           if (check.ok) {
@@ -1257,8 +1268,11 @@
           else if (repairChunk > 18) repairChunk = 18;
         }
         if (!fixed) {
+          const badAbsAddr = OTA_BANK_START + s * SECTOR_SIZE + check.badOffset;
+          const unusedTailOnly = badAbsAddr >= (OTA_BANK_START + fwInfo.bytes.length);
+          log(`FINAL mismatch at 0x${hex(badAbsAddr, 5)}: got=${check.gotHex} exp=${check.expHex}${unusedTailOnly ? ' (outside firmware bytes!)' : ''}`, 'err');
           setSectorState(s, 'bad', isTail);
-          throw new Error(`Sector ${s} failed verification even after 3 auto-repairs.`);
+          throw new Error(`Sector ${s} failed at 0x${hex(badAbsAddr, 5)} (got ${check.gotHex.slice(0, 16)}… vs exp ${check.expHex.slice(0, 16)}…).`);
         }
       }
       return repairedCount;
@@ -1321,13 +1335,14 @@
             if (abortRequested) throw new Error('Aborted by user');
             const pOff = p * PAGE_SIZE;
             const addr = OTA_BANK_START + pOff;
-            const page = fwInfo.padded.subarray(pOff, pOff + PAGE_SIZE);
+            const page = slicePageForWrite(pOff);
+            if (!page) break;
             await writePage(addr, page, chunkSize);
 
             if (mode === 'strict') {
               const check = await readFlash20(addr);
-              if (!arrayEq(check, 0, page, 0, READ_CHUNK)) {
-                log(`Page ${p} (0x${hex(addr, 5)}) header mismatch — will re-erase & repair sector ${s}.`, 'warn');
+              if (!arrayEq(check, 0, fwInfo.padded, pOff, READ_CHUNK)) {
+                log(`Page ${p} (0x${hex(addr, 5)}) header mismatch [got ${bytesToHex(check)} vs exp ${bytesToHex(fwInfo.padded.subarray(pOff, pOff + READ_CHUNK))}] — will re-erase & repair sector ${s}.`, 'warn');
                 secOk = false;
                 break;
               }
@@ -1358,6 +1373,7 @@
                 fixed = true;
                 break;
               }
+              log(`Sector ${s} repair mismatch at +0x${hex(v.badOffset, 3)} [got ${v.gotHex} vs exp ${v.expHex}]`, 'warn');
               rc = rc > 32 ? 32 : 18;
             }
             if (!fixed) {
