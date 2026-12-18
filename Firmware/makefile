@@ -16,11 +16,16 @@ LIBS :=  -llt_8258
 
 TEL_PATH := ./
 
+ifdef BOOTSTRAP
+PROJECT_NAME := OTA_Bootstrap
+OUT_PATH := ./out_bootstrap
+else
 PROJECT_NAME := ATC_Paper
+OUT_PATH := ./out
+endif
 
 PROJECT_PATH := ./src
 PROJECT_PATH_STATIC := ./static_src
-OUT_PATH :=./out
 
 ifneq ($(TEL_PATH)/make/makefile, $(wildcard $(TEL_PATH)/make/makefile))
 $(error "Please check SDK_Path")
@@ -75,7 +80,11 @@ GCC_FLAGS += -DUSE_FREE_RTOS
 endif
 
 #include Project makefile
+ifdef BOOTSTRAP
+-include ./bootstrap_src/project.mk
+else
 -include $(PROJECT_PATH)/project.mk
+endif
 -include $(PROJECT_PATH_STATIC)/boot.mk
 
 # Add inputs and outputs from these tool invocations to the build variables 
@@ -117,8 +126,15 @@ sizedummy: $(ELF_FILE)
 	@echo 'Finished building: $@'
 	@echo ' '
 
+bootstrap:
+	$(MAKE) BOOTSTRAP=1 all
+
+clean-bootstrap:
+	-$(WINDOWS_PREFIX)rm -rf ./out_bootstrap OTA_Bootstrap.bin
+	-@echo ' '
+
 clean:
-	-$(WINDOWS_PREFIX)rm -rf $(OUT_PATH) $(BIN_FILE) $(FLASH_IMAGE) $(ELFS) $(LST)
+	-$(WINDOWS_PREFIX)rm -rf $(OUT_PATH) $(BIN_FILE) ./out_bootstrap OTA_Bootstrap.bin $(FLASH_IMAGE) $(ELFS) $(LST)
 	-@echo ' '
 
 pre-build:
@@ -131,6 +147,6 @@ chmod_all:
 
 secondary-outputs: $(BIN_FILE) $(LST_FILE) sizedummy
 
-.PHONY: all main-build secondary-outputs sizedummy pre-build chmod_all clean
+.PHONY: all main-build secondary-outputs sizedummy pre-build chmod_all bootstrap clean-bootstrap clean
 .SECONDARY: main-build
 .DELETE_ON_ERROR:

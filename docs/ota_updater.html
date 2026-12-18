@@ -833,6 +833,7 @@
 
       // Build fingerprint clues
       const tags = [];
+      if (containsAscii(bytes, 'OTA_000000')) tags.push('OTA Bootstrap');
       if (containsAscii(bytes, 'MOCHI')) tags.push('Cat Pet');
       if (containsSeq(bytes, [0x00, 0x0F, 0x20, 0x00, 0xFF, 0x00, 0xFF])) tags.push('NFC T4T');
       if (containsAscii(bytes, 'Stellar-M3N')) tags.push('M3N');
