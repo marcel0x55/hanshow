@@ -1120,17 +1120,48 @@
       }
     }
 
-    async function writePage(addr, pageData, chunkSize) {
-      for (let off = 0; off < pageData.length; off += chunkSize) {
-        const end = Math.min(pageData.length, off + chunkSize);
+    async function writeSubPage(addr, data, chunkSize) {
+      for (let off = 0; off < data.length; off += chunkSize) {
+        const end = Math.min(data.length, off + chunkSize);
         const pkt = new Uint8Array(1 + (end - off));
         pkt[0] = 0x03;
-        pkt.set(pageData.subarray(off, end), 1);
+        pkt.set(data.subarray(off, end), 1);
         await writeRaw(pkt, 3);
       }
       await writeRaw(new Uint8Array([0x02, ...u32be(addr)]), 3);
-      // Small settle so SPI flash page program (typ 1-3 ms) finishes before next read/erase
-      await delay(12);
+      await delay(14);
+    }
+
+    async function writePage(addr, pageData, chunkSize) {
+      // On 0x3FF00 (Page 511), try split writes when repairing or if full 256B is rejected by older tag OTA code
+      await writeSubPage(addr, pageData, chunkSize);
+    }
+
+    async function trySplitWritePage511(pageData, chunkSize) {
+      const addr = 0x3FF00;
+      const safeChunk = Math.min(chunkSize, 64);
+      const half1 = pageData.subarray(0, Math.min(128, pageData.length));
+      log(`Trying split-write at 0x3FF00: part1=${half1.length}B @ 0x3FF00...`, 'warn');
+      await writeSubPage(addr, half1, safeChunk);
+      const check1 = await readFlash20(addr);
+      if (check1.every(b => b === 0xFF)) {
+        log('Tag STILL returned all 0xFF for 0x3FF00 even with 128B write — running OTA firmware hard-blocks address >= 0x3FF00 (max OTA size = 130,816 B / 0x1FF00).', 'err');
+        return false;
+      }
+      if (pageData.length > 128) {
+        const half2 = pageData.subarray(128);
+        log(`Part 1 accepted! Writing part2=${half2.length}B @ 0x3FF80...`, 'ok');
+        await writeSubPage(0x3FF80, half2, safeChunk);
+        // Check last 20B (includes 0x3FFFF)
+        const tailCheckAddr = 0x3FFEC;
+        const tailGot = await readFlash20(tailCheckAddr);
+        const tailExp = fwInfo.padded.subarray(0x1FFEC, 0x20000);
+        if (!arrayEq(tailGot, 0, tailExp, 0, 20) && half2.length === 128) {
+          log(`Part 2 tail mismatch [got ${bytesToHex(tailGot)} vs exp ${bytesToHex(tailExp)}] — trying 127B @ 0x3FF80...`, 'warn');
+          await writeSubPage(0x3FF80, half2.subarray(0, 127), safeChunk);
+        }
+      }
+      return true;
     }
 
     function arrayEq(a, aOff, b, bOff, len) {
@@ -1220,22 +1251,29 @@
       return { ok: true, badOffset: -1, gotHex: '', expHex: '' };
     }
 
-    async function writeSector(sectorIdx, chunkSize, isTail) {
+    async function writeSector(sectorIdx, chunkSize, isTail, useSplit511 = false) {
       const base = OTA_BANK_START + sectorIdx * SECTOR_SIZE;
       const baseOff = sectorIdx * SECTOR_SIZE;
       setSectorState(sectorIdx, 'writing', isTail);
       await eraseSectorAck(base);
       if (isTail) {
         setSectorState(sectorIdx, 'erased', true);
-        return;
+        return true;
       }
       for (let p = 0; p < SECTOR_SIZE / PAGE_SIZE; p++) {
         const pOff = baseOff + p * PAGE_SIZE;
+        const absAddr = base + p * PAGE_SIZE;
         const page = slicePageForWrite(pOff);
         if (!page) break;
-        await writePage(base + p * PAGE_SIZE, page, chunkSize);
+        if (useSplit511 && absAddr === 0x3FF00) {
+          const splitOk = await trySplitWritePage511(page, chunkSize);
+          if (!splitOk) return false;
+        } else {
+          await writePage(absAddr, page, chunkSize);
+        }
       }
       setSectorState(sectorIdx, 'uploaded', false);
+      return true;
     }
 
     async function verifyAndRepairAllSectors(chunkSize) {
@@ -1255,7 +1293,11 @@
         let repairChunk = chunkSize;
         for (let r = 1; r <= 3; r++) {
           log(`Sector ${s} (0x${hex(OTA_BANK_START + s * SECTOR_SIZE, 5)}) mismatch at +0x${hex(check.badOffset, 3)} [got ${check.gotHex} vs exp ${check.expHex}] — auto-repairing (${r}/3, chunk=${repairChunk}B)...`, 'warn');
-          await writeSector(s, repairChunk, isTail);
+          const wroteOk = await writeSector(s, repairChunk, isTail, s === 31);
+          if (!wroteOk) {
+            setSectorState(s, 'bad', isTail);
+            throw new Error(`Your tag's running OTA firmware hard-blocks writing to 0x3FF00 (max OTA size 130,816 B / 0x1FF00). Shrink your .bin below 130,816 bytes or flash once via UART.`);
+          }
           check = await verifySectorFull(s);
           if (check.ok) {
             repairedCount++;
@@ -1365,7 +1407,11 @@
             let rc = Math.min(chunkSize, 64);
             for (let r = 1; r <= 3; r++) {
               log(`Repairing sector ${s} (attempt ${r}/3, chunk=${rc}B)...`, 'warn');
-              await writeSector(s, rc, false);
+              const wroteOk = await writeSector(s, rc, false, s === 31);
+              if (!wroteOk) {
+                setSectorState(s, 'bad', false);
+                throw new Error(`Your tag's running OTA firmware hard-blocks writing to 0x3FF00 (max OTA size 130,816 B / 0x1FF00). Shrink your .bin below 130,816 bytes or flash once via UART.`);
+              }
               const v = await verifySectorFull(s);
               if (v.ok) {
                 setSectorState(s, 'repaired', false);
