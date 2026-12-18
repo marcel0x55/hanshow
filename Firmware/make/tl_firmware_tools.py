@@ -42,6 +42,8 @@ def add_crc(args):
         fp.close()
         sys.stderr.write("ERROR: Firmware exceeds 128KB BLE OTA bank limit (%d > 131072 bytes)!\n" % total_size)
         sys.exit(1)
+    elif total_size > 130816:
+        print("WARNING: Image touches page 511 (0x3FF00). Older OTA handlers block writes >= 0x3FF00 (max 130816 B).")
 
     fp.seek(0, 2)
     fp.write(struct.pack('>I', crc32_result))

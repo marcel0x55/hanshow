@@ -48,7 +48,7 @@ GCC_FLAGS := \
 -ffunction-sections \
 -fdata-sections \
 -Wall \
--O2 \
+-Os \
 -fpack-struct \
 -fshort-enums \
 -finline-small-functions \

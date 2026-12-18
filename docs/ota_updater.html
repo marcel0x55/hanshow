@@ -568,6 +568,7 @@
 
         <div class="btn-row">
           <button id="inspectBtn" class="btn-sm" onclick="inspectTag()" disabled>Inspect Tag Flash</button>
+          <button id="probe3ffBtn" class="btn-sm" onclick="probe3ff00Write()" disabled>Test 0x3FF00 Write</button>
           <button id="verifyBootBtn" class="btn-sm" onclick="verifyRunningBank0()" disabled>Verify Bank 0 Matches .bin</button>
           <button id="rebootBtn" class="btn-sm" onclick="safeReboot()" disabled>Soft Reboot</button>
         </div>
@@ -764,6 +765,7 @@
       $('commitBtn').disabled = isBusy || !connected || !verifiedReadyToCommit || !fwOk;
       $('abortBtn').disabled = !isBusy;
       $('inspectBtn').disabled = isBusy || !connected;
+      $('probe3ffBtn').disabled = isBusy || !connected;
       $('verifyBootBtn').disabled = isBusy || !connected || !fwInfo;
       $('rebootBtn').disabled = isBusy || !connected;
 
@@ -1146,7 +1148,12 @@
       await writeSubPage(addr, half1, safeChunk);
       const check1 = await readFlash20(addr);
       if (check1.every(b => b === 0xFF)) {
-        log('Tag STILL returned all 0xFF for 0x3FF00 even with 128B write — running OTA firmware hard-blocks address >= 0x3FF00 (max OTA size = 130,816 B / 0x1FF00).', 'err');
+        const isBootstrap = !!(bleDevice && /^OTA_/i.test(bleDevice.name || ''));
+        if (isBootstrap) {
+          log('Tag IS running OTA_Bootstrap (OTA_XXXXXX), yet 0x3FF00 STILL returned all 0xFF — this indicates a flash-chip/hardware rejection at 0x3FF00 (not an ota.c limit). Use a .bin <= 130,816 B (rebuild with -Os) or inspect/unlock via UART.', 'err');
+        } else {
+          log('Tag STILL returned all 0xFF for 0x3FF00 even with 128B write — running OTA firmware hard-blocks address >= 0x3FF00 (max OTA size = 130,816 B / 0x1FF00).', 'err');
+        }
         return false;
       }
       if (pageData.length > 128) {
@@ -1297,7 +1304,10 @@
           const wroteOk = await writeSector(s, repairChunk, isTail, s === 31);
           if (!wroteOk) {
             setSectorState(s, 'bad', isTail);
-            throw new Error(`Your tag's running OTA firmware hard-blocks writing to 0x3FF00 (max OTA size 130,816 B / 0x1FF00). Shrink your .bin below 130,816 bytes or flash once via UART.`);
+            const isBootstrap = !!(bleDevice && /^OTA_/i.test(bleDevice.name || ''));
+            throw new Error(isBootstrap
+              ? `Even under OTA_Bootstrap (${bleDevice.name}), 0x3FF00 stayed 0xFF. Flash hardware or a lock bit is rejecting writes to 0x3FF00 — rebuild with -Os (<= 130,816 B) or check via UART.`
+              : `Your tag (${bleDevice ? bleDevice.name : 'unknown'}) returned 0xFF for 0x3FF00 (max safe OTA size 130,816 B / 0x1FF00). Rebuild with -Os so the .bin is <= 130,816 B, or flash OTA_Bootstrap first.`);
           }
           check = await verifySectorFull(s);
           if (check.ok) {
@@ -1411,7 +1421,10 @@
               const wroteOk = await writeSector(s, rc, false, s === 31);
               if (!wroteOk) {
                 setSectorState(s, 'bad', false);
-                throw new Error(`Your tag's running OTA firmware hard-blocks writing to 0x3FF00 (max OTA size 130,816 B / 0x1FF00). Shrink your .bin below 130,816 bytes or flash once via UART.`);
+                const isBootstrap = !!(bleDevice && /^OTA_/i.test(bleDevice.name || ''));
+                throw new Error(isBootstrap
+                  ? `Even under OTA_Bootstrap (${bleDevice.name}), 0x3FF00 stayed 0xFF. Flash hardware or a lock bit is rejecting writes to 0x3FF00 — rebuild with -Os (<= 130,816 B) or check via UART.`
+                  : `Your tag (${bleDevice ? bleDevice.name : 'unknown'}) returned 0xFF for 0x3FF00 (max safe OTA size 130,816 B / 0x1FF00). Rebuild with -Os so the .bin is <= 130,816 B, or flash OTA_Bootstrap first.`);
               }
               const v = await verifySectorFull(s);
               if (v.ok) {
@@ -1584,6 +1597,47 @@
       } catch (err) {
         log(`Inspect failed: ${err.message}`, 'err');
         showBanner('err', `Inspect failed: ${err.message}`);
+      } finally {
+        isBusy = false;
+        updateButtons();
+      }
+    }
+
+    async function probe3ff00Write() {
+      if (!otaChar || isBusy) return;
+      isBusy = true;
+      abortRequested = false;
+      updateButtons();
+      try {
+        const name = bleDevice ? (bleDevice.name || 'Unnamed') : 'Unknown';
+        const isBootstrap = /^OTA_/i.test(name);
+        log(`Testing 0x3FF00 write on "${name}"${isBootstrap ? ' (OTA_Bootstrap detected)' : ' (NOT OTA_Bootstrap)'}...`);
+        const pat = new Uint8Array(20);
+        for (let i = 0; i < 20; i++) pat[i] = (0xA5 ^ (i * 13)) & 0xFF;
+
+        await eraseSectorAck(0x3F000);
+        await writeSubPage(0x3FE00, pat, 18);
+        const midGot = await readFlash20(0x3FE00);
+        const midOk = arrayEq(midGot, 0, pat, 0, 20);
+        log(`0x3FE00 test: ${midOk ? 'WRITABLE' : 'FAILED (' + bytesToHex(midGot) + ')'}`, midOk ? 'ok' : 'err');
+
+        await writeSubPage(0x3FF00, pat, 18);
+        const topGot = await readFlash20(0x3FF00);
+        const topOk = arrayEq(topGot, 0, pat, 0, 20);
+        log(`0x3FF00 test: ${topOk ? 'WRITABLE' : 'BLOCKED/FAILED (' + bytesToHex(topGot) + ')'}`, topOk ? 'ok' : 'err');
+
+        // Cleanly erase sector 31 back to 0xFF
+        await eraseSectorAck(0x3F000);
+        if (topOk) {
+          showBanner('ok', `0x3FF00 IS writable on "${name}"! You can flash up to the full 131,072 bytes.`);
+        } else if (midOk) {
+          showBanner('warn', `0x3FE00 works, but 0x3FF00 failed on "${name}". ${isBootstrap ? 'Since OTA_Bootstrap is running, this indicates a flash/hardware block at 0x3FF00 — rebuild with -Os (<= 130,816 B) or check via UART.' : 'Tag appears to be running older OTA code (or wrong tag) — keep .bin <= 130,816 B.'}`);
+        } else {
+          showBanner('err', `Both 0x3FE00 and 0x3FF00 failed to write on "${name}" — flash sector 31 may be locked or damaged.`);
+        }
+      } catch (err) {
+        log(`0x3FF00 test failed: ${err.message}`, 'err');
+        showBanner('err', `0x3FF00 test failed: ${err.message}`);
       } finally {
         isBusy = false;
         updateButtons();
